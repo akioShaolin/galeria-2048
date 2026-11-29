@@ -12,6 +12,10 @@ import { getProject } from "../../data/projects";
 const project = getProject("wattimetro-wireless");
 if (!project?.page) throw new Error("Dados do Wattímetro Wireless não encontrados.");
 const page = project.page;
+const repository = "https://github.com/akioShaolin/wattimetro-wireless";
+const referenceFirmware = "firmware/firmware_Watt_Wireless_1606";
+const sourceFile = (path: string) => `${repository}/blob/main/${path.split("/").map(encodeURIComponent).join("/")}`;
+const sourceDirectory = (path: string) => `${repository}/tree/main/${path}`;
 const gerberPath = "/downloads/wattimetro-wireless/gerber.zip";
 const modelPath = "/models/wattimetro-wireless/pcb.glb?v=drill-geometry-2";
 ---
@@ -35,6 +39,7 @@ const modelPath = "/models/wattimetro-wireless/pcb.glb?v=drill-geometry-2";
 					<div class="tags">
 						{project.categories.map(({ label, tone }) => <Tag label={label} tone={tone} />)}
 					</div>
+					<a class="repository-link" href={repository}>CÓDIGO NO GITHUB <span aria-hidden="true">↗</span></a>
 				</div>
 
 				<div class="hero-media">
@@ -129,6 +134,7 @@ const modelPath = "/models/wattimetro-wireless/pcb.glb?v=drill-geometry-2";
 						<div class="prose">
 							<p>Os testes em bancada serviram para conferir amplitude, forma de onda e resposta do condicionamento. Comparadores LM311 geravam marcadores de passagem por zero. A diferença de tempo entre os eventos de tensão e corrente era usada como aproximação do ângulo de fase e, a partir dele, do fator de potência e das potências ativa e reativa.</p>
 							<p>O modo normal priorizava tensão, corrente e potência aparente. O modo avançado acrescentava frequência, potência ativa, potência reativa e fator de potência às grandezas básicas.</p>
+							<p>Os <a href={sourceDirectory("firmware/testes")}>sketches de bancada</a>, o <a href={sourceFile("firmware/calibracao/Calibra__o_Voltimetro/Calibra__o_Voltimetro.ino")}>sketch de calibração do voltímetro</a> e a <a href={sourceFile("firmware/calibracao/AC x DC.xlsx")}>planilha AC × DC</a> preservam parte do trabalho que veio antes das leituras no navegador.</p>
 						</div>
 						<EditorialImage
 							src="/images/wattimetro-wireless/validacao-osciloscopio.webp"
@@ -146,7 +152,7 @@ const modelPath = "/models/wattimetro-wireless/pcb.glb?v=drill-geometry-2";
 					<div>
 						<h2>Fritzing, transferência térmica e corrosão dentro de casa.</h2>
 						<div class="prose">
-							<p>A placa dupla face foi desenhada no Fritzing. O processo passou pela impressão das camadas, preparação do cobre, transferência por toner, proteção de uma das faces, corrosão caseira com vinagre, água oxigenada e sal, furação, montagem de componentes SMD e THT e várias rodadas de retrabalho.</p>
+							<p>A placa dupla face foi desenhada no Fritzing; o <a href={sourceFile("hardware/wattimetro-tht-14MR20.fzz")}>esquemático e o layout da revisão de março</a> estão no mesmo arquivo editável. O processo passou pela impressão das camadas, preparação do cobre, transferência por toner, proteção de uma das faces, corrosão caseira com vinagre, água oxigenada e sal, furação, montagem de componentes SMD e THT e várias rodadas de retrabalho.</p>
 							<p>A revisão de março foi a placa realmente fabricada e usada no protótipo. Uma revisão de abril preservada no acervo contém correções de apoio, mas não chegou a ser produzida e não possui roteamento de plano de terra.</p>
 						</div>
 						<div class="media-pair">
@@ -193,7 +199,7 @@ const modelPath = "/models/wattimetro-wireless/pcb.glb?v=drill-geometry-2";
 							downloadHref={gerberPath}
 							downloadLabel="BAIXAR GERBER.ZIP"
 						/>
-						<p class="viewer-note">O pacote Gerber original permanece disponível acima.</p>
+						<p class="viewer-note">O pacote Gerber original permanece disponível acima e é o mesmo <a href={sourceFile("hardware/wattimetro-tht-14MR20-gerber.zip")}>arquivo preservado no GitHub</a>.</p>
 					</div>
 				</div>
 			</section>
@@ -281,7 +287,7 @@ setTimeout("main()", 2000);</code></pre>
 
 						<div class="archive-notice">
 							<strong>ACERVO DE CÓDIGO</strong>
-							<p>O firmware completo e suas versões intermediárias permanecem preservados, mas ainda precisam ser organizados e sanitizados antes de uma publicação responsável. Os trechos acima não contêm credenciais nem dados de rede.</p>
+							<p>O <a href={sourceFile(`${referenceFirmware}/firmware_Watt_Wireless_1606.ino`)}>firmware 1606</a> e as <a href={sourceDirectory("firmware/historico")}>14 revisões anteriores</a> estão no GitHub. A publicação preserva a implementação do TCC e o fluxo com SPIFFS; na versão de referência, as credenciais e os endereços de rede foram substituídos por exemplos. As versões do Arduino IDE e do core ESP8266 usadas em 2020 ainda não fazem parte desse registro.</p>
 						</div>
 					</div>
 				</div>
@@ -293,7 +299,7 @@ setTimeout("main()", 2000);</code></pre>
 					<div>
 						<h2>O navegador virou o painel do instrumento.</h2>
 						<div class="prose">
-							<p>A página local separava os dois conjuntos de entrada e permitia alternar os dispositivos exibidos. A tela de parâmetros concentrava nomes, coeficientes de calibração e acompanhamento das leituras analógicas brutas; a EEPROM mantinha configurações entre reinicializações.</p>
+							<p>A <a href={sourceFile(`${referenceFirmware}/data/pageHome.htm`)}>página local de leituras</a> separava os dois conjuntos de entrada e permitia alternar os dispositivos exibidos. A <a href={sourceFile(`${referenceFirmware}/data/pageSettings.htm`)}>tela de parâmetros</a> concentrava nomes, coeficientes de calibração e acompanhamento das leituras analógicas brutas; a EEPROM mantinha configurações entre reinicializações. Os dois arquivos preservam o HTML, o CSS e o JavaScript da interface.</p>
 							<p>O SPIFFS conseguiu servir a interface. A tentativa de usar o mesmo armazenamento para manter um histórico de medições não chegou ao mesmo resultado. O Zabbix também foi estudado, mas não foi integrado ao protótipo entregue.</p>
 						</div>
 						<EditorialImage
@@ -346,8 +352,8 @@ setTimeout("main()", 2000);</code></pre>
 					<div>
 						<h2>Concluído não significa que todas as ideias chegaram ao fim.</h2>
 						<div class="prose">
-							<p>O Wattímetro Wireless foi concluído como projeto acadêmico. Houve uma placa fabricada e montada, um gabinete funcional, aquisição em tempo real, configuração persistente e uma interface web servida pelo próprio ESP8266. Esse conjunto foi o resultado apresentado em 2020.</p>
-							<p>Algumas frentes permaneceram abertas: armazenamento histórico, integração com Zabbix, o display OLED abandonado, validação prolongada e ensaios com cargas maiores, ruído e estabilidade. A calibração do canal externo de tensão também não foi utilizada. No firmware final, o endereço associado a ela provavelmente contém erros, mas isso não é tratado aqui ainda.</p>
+							<p>O Wattímetro Wireless foi concluído como projeto acadêmico. Houve uma placa fabricada e montada, um gabinete funcional, aquisição em tempo real, configuração persistente e uma interface web servida pelo próprio ESP8266. Esse conjunto foi o resultado apresentado em 2020: um protótipo de TCC, não um instrumento de medição certificado.</p>
+							<p>Algumas frentes permaneceram abertas: armazenamento histórico, integração com Zabbix, o display OLED abandonado, validação prolongada e ensaios com cargas maiores, ruído e estabilidade. A calibração do canal externo de tensão também não foi utilizada.</p>
 						</div>
 						<div class="result-grid">
 							<article><span>ENTREGUE</span><strong>PROTÓTIPO FÍSICO</strong><p>placa, gabinete e aquisição em operação</p></article>
@@ -372,8 +378,13 @@ setTimeout("main()", 2000);</code></pre>
 							<article>
 								<span>02 / FATOR DE POTÊNCIA</span>
 								<h3>Um marcador de tempo não descreve toda a forma de onda.</h3>
-								<p>O intervalo entre os pulsos dos LM311 era uma maneira prática de estimar defasagem, mas oferecia precisão limitada para fator de potência. Uma revisão moderna exigiria uma estratégia de amostragem e cálculo mais completa.</p>
+								<p>O intervalo entre os pulsos dos LM311 dava uma estimativa da defasagem. O cosseno desse ângulo descreve o fator de potência quando as formas de onda são senoidais; com cargas não lineares, a distorção também conta. Uma revisão moderna exigiria uma estratégia de amostragem e cálculo mais completa.</p>
 							</article>
+						</div>
+						<div class="archive-notice">
+							<strong>O QUE APARECE NO CÓDIGO DE 2020</strong>
+							<p>No 1606, as divisões nos cálculos de frequência e ângulo descartam a parte fracionária antes de o resultado chegar às variáveis de ponto flutuante. O offset da tensão externa é salvo no endereço próprio, mas, ao iniciar, o firmware restaura o valor do canal interno.</p>
+							<p>A cópia de texto pode ultrapassar o buffer temporário usado na gravação na EEPROM, e o servidor HTTP não implementa autenticação própria. Esses pontos aparecem na leitura do código; não são resultados de novos ensaios no protótipo.</p>
 						</div>
 						<div class="prose conclusion">
 							<p>Esses limites não apagam o resultado de 2020. Eles mostram exatamente por que o projeto ainda vale como registro: eu construí uma cadeia completa, encontrei as fronteiras dela e hoje consigo nomear melhor o que precisaria mudar.</p>
@@ -476,6 +487,26 @@ setTimeout("main()", 2000);</code></pre>
 		flex-wrap: wrap;
 		gap: 8px;
 		margin-top: 28px;
+	}
+
+	.repository-link {
+		display: inline-block;
+		margin-top: 24px;
+		padding: 10px 14px;
+		border: 1px solid var(--line);
+		color: var(--programacao);
+		font: 700 .875rem/1.5 monospace;
+	}
+
+	.repository-link:hover,
+	.repository-link:focus-visible { border-color: var(--programacao); }
+
+	.prose a,
+	.archive-notice a,
+	.viewer-note a {
+		color: var(--programacao);
+		text-decoration: underline;
+		text-underline-offset: .15em;
 	}
 
 	.hero-media :global(.editorial-image) { margin: 0; }
