@@ -27,6 +27,7 @@ export type Project = {
 	title: string;
 	description: string;
 	image: string;
+	imageFit?: "contain" | "cover";
 	path?: string;
 	categories: ProjectCategory[];
 	keywords: string[];
@@ -40,6 +41,41 @@ export type Project = {
 };
 
 export const projects: Project[] = ([
+	{
+		id: "lumen",
+		type: "PROJETO",
+		number: "025",
+		title: "LÚMEN",
+		description: "Queria afinar sem esperar um anúncio. A ideia virou um afinador Android offline e um jeito de enxergar as frequências por trás de uma nota.",
+		image: "/images/lumen/icone-lumen.svg",
+		imageFit: "contain",
+		path: "/projetos/lumen/",
+		categories: [
+			{ label: "PROGRAMAÇÃO", tone: "programacao" },
+			{ label: "ÁUDIO", tone: "audio" },
+			{ label: "EXPERIMENTAÇÃO", tone: "experimentacao" },
+		],
+		keywords: ["Lúmen", "afinador cromático", "Android", "Kotlin", "Jetpack Compose", "DSP", "FFT", "afinador offline", "ressonância de bateria"],
+		page: {
+			code: "AFINADOR CROMÁTICO",
+			subtitle: "Comecei querendo afinar uma corda sem esperar um anúncio. Depois quis ver o que mais o microfone ouvia além da nota na tela.",
+			status: [
+				{ label: "ESTADO", value: "EM DESENVOLVIMENTO", tone: "experimentacao" },
+				{ label: "VERSÃO", value: "0.2.0 / DEBUG" },
+				{ label: "PLATAFORMA", value: "ANDROID NATIVO" },
+			],
+			timeline: [
+				{ year: "22/10/2026", title: "Do esboço à especificação", text: "O desenho no sK1 ajudou a colocar no papel o que eu queria enxergar ao afinar." },
+				{ year: "27/10/2026", title: "O primeiro teste no celular", text: "A nota pulava, os textos mudavam a altura da tela e os picos do espectro desapareciam depressa." },
+				{ year: "27/10/2026", title: "Versão 0.2.0", text: "Novo tratamento da leitura e do espectro, com verificações automatizadas e validação prática ainda em aberto." },
+			],
+			specifications: [
+				{ name: "Referência de afinação", value: "Lá (A4) ajustável · 440 Hz por padrão" },
+				{ name: "Captura", value: "Microfone do Android · PCM mono" },
+				{ name: "Processamento", value: "Local · Kotlin / Jetpack Compose na interface Android" },
+			],
+		},
+	},
 	{
 		id: "gateway-modbus",
 		type: "PROJETO",

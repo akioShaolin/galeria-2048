@@ -1,0 +1,244 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import SiteHeader from "../../components/SiteHeader.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
+import Tag from "../../components/Tag.astro";
+import StatusGrid from "../../components/StatusGrid.astro";
+import EditorialImage from "../../components/EditorialImage.astro";
+import ImageLightbox from "../../components/ImageLightbox.astro";
+import { getProject } from "../../data/projects";
+
+const project = getProject("lumen");
+if (!project?.page) throw new Error("Dados do Lúmen não encontrados.");
+const page = project.page;
+const repository = "https://github.com/akioShaolin/lumen";
+const media = "/images/lumen";
+const earlyClips = [
+	{
+		file: "afinador-v0-1-0",
+		label: "Mudanças de nota e de estado no afinador",
+		caption: "0.1.0 — Quando a mensagem de afinação incerta ocupa duas linhas, o visor desce. Ele volta à posição anterior assim que a mensagem encurta.",
+	},
+	{
+		file: "espectro-v0-1-0",
+		label: "Espectro com eixo fixo de 20 Hz a 5 kHz",
+		caption: "0.1.0 — O eixo continua de 20 Hz a 5 kHz enquanto os picos mudam. Em parte do trecho, o maior pico aparece perto de 164 Hz e a fundamental estimada fica perto de 82 Hz.",
+	},
+];
+const references = [
+	{ label: "ARQUITETURA", file: "ARCHITECTURE.md" },
+	{ label: "DETECÇÃO E ESPECTRO", file: "DSP.md" },
+	{ label: "APRESENTAÇÃO E ESTABILIDADE", file: "PRESENTATION.md" },
+	{ label: "TESTES E VALIDAÇÃO", file: "TESTING.md" },
+	{ label: "PRIVACIDADE", file: "PRIVACY.md" },
+	{ label: "LIMITAÇÕES", file: "LIMITATIONS.md" },
+];
+---
+
+<BaseLayout title="Lúmen — Afinador cromático | Galeria -2048" description={project.description} image={project.image} keywords={project.keywords}>
+	<SiteHeader />
+	<main class="project-page">
+		<header class="hero">
+			<div class="hero-copy">
+				<p class="signal">{project.type} / {project.number} / {page.code}</p>
+				<h1>{project.title}</h1>
+				<p class="subtitle">{page.subtitle}</p>
+				<div class="tags">
+					{project.categories.map(({ label, tone }) => <Tag label={label} tone={tone} />)}
+				</div>
+			</div>
+			<div class="hero-icon">
+				<EditorialImage
+					src={project.image}
+					alt="Ícone do Lúmen: um diapasão em forma de L atravessado por uma onda rosa, sobre fundo escuro"
+					caption="Ícone oficial do Lúmen: diapasão, letra L e onda sonora."
+					fit="contain"
+					eager
+				/>
+			</div>
+			<div class="hero-meta">
+				<StatusGrid items={page.status} />
+				<a class="text-link" href={repository} target="_blank" rel="noopener noreferrer">CÓDIGO NO GITHUB ↗</a>
+			</div>
+		</header>
+
+		<section class="chapter" aria-labelledby="origem">
+			<p class="signal">01 / A IDEIA</p>
+			<div class="prose">
+				<h2 id="origem">Um afinador sem anúncios.</h2>
+				<p>Eu pegava o celular para afinar um instrumento e, antes de ouvir a primeira corda, tinha de esperar um anúncio. Queria um aplicativo que abrisse direto no afinador e funcionasse sem conta nem internet. Já que ia fazer um, resolvi aproveitar para olhar o que os outros mostravam pouco: as frequências que aparecem junto com a nota.</p>
+				<p>Em outubro de 2026, desenhei no sK1 uma tela com o nome da nota bem grande, um ponteiro e um gráfico de picos. Não tinha medição ali. Era um jeito de mostrar, sem precisar explicar tudo em palavras, o que eu queria ver enquanto tocava.</p>
+				<div class="sketch">
+					<EditorialImage
+						src="/images/lumen/esboco-sk1.webp"
+						alt="Esboço com a nota Ré sustenido, um ponteiro de afinação e um gráfico desenhado de picos"
+						caption="Esboço original no sK1. As leituras foram desenhadas para ilustrar a ideia."
+						fit="contain"
+						variant="portrait"
+					/>
+				</div>
+			</div>
+		</section>
+
+		<section class="chapter" aria-labelledby="processo">
+			<p class="signal">02 / DO DESENHO AO APP</p>
+			<div class="prose">
+				<h2 id="processo">Eu sabia o que queria ver.</h2>
+				<p>No dia 22 de outubro, usei o ChatGPT Work para transformar o desenho numa especificação e dividir o trabalho. Levei o pedido de pesquisa ao Gemini, que reuniu alternativas para capturar áudio no Android, detectar notas, calcular o espectro e investigar a ressonância de uma pele de bateria. Depois passei as instruções e o material de pesquisa ao Codex, que implementou o aplicativo nativo em Kotlin e Jetpack Compose, além do processamento de áudio, dos testes e da documentação.</p>
+				<p>Não havia integração entre as ferramentas. Eu levava os arquivos, escolhia quais caminhos fazia sentido seguir e testava o que voltava. No pacote original estão o pedido de pesquisa para o Gemini e as instruções que o Work preparou para implementar o app e revisar o processamento de áudio. A revisão independente era parte do plano, não uma etapa já concluída.</p>
+				<a class="text-link" href="/downloads/lumen/prompts-lumen.md" download>BAIXAR OS PROMPTS ORIGINAIS DO WORK (.MD) ↓</a>
+				<p class="art-intro">Foi nesse processo que surgiram o nome Lúmen e a combinação de fundo escuro com traços em neon, inspirada na Galeria. A arte abaixo ajudou a dar direção ao projeto; a tela que foi para o celular seguiu o próprio caminho.</p>
+				<EditorialImage
+					src="/images/lumen/conceito-visual.webp"
+					alt="Prancha conceitual do Lúmen com paleta neon, estudo de diapasão e proposta de interface mostrando a nota Mi"
+					caption="Conceito visual criado com o ChatGPT Work. A tela e os valores ilustram a proposta; não são uma captura do aplicativo."
+					fit="contain"
+				/>
+			</div>
+		</section>
+
+		<section class="chapter" aria-labelledby="afinador">
+			<p class="signal">03 / DO SOM À NOTA</p>
+			<div class="prose">
+				<h2 id="afinador">O microfone ouve mais de uma coisa.</h2>
+				<p>Uma corda solta não produz só a frequência que dá nome à nota. Na aba de afinação, o Lúmen procura o período que se repete no som e usa o espectro como apoio para estimar a fundamental. O visor mostra a nota, a oitava, a frequência em hertz e o desvio em cents — um cent é um centésimo de semitom. Já o dBFS mede o nível do sinal em relação ao limite digital, não o volume do som no ambiente.</p>
+				<p>Posso deixar o afinador escolher a nota mais próxima ou fixar o alvo por nota e oitava ou por frequência. O Lá de referência começa em 440 Hz e pode ser ajustado. Quando a leitura é confiável, a barra indica se é preciso apertar ou afrouxar a corda, ou se ela está dentro da tolerância.</p>
+				<p>Na aba de espectro, a pergunta muda: <em>quais frequências estão presentes?</em> A transformada rápida de Fourier (FFT) mostra os picos medidos. A vista musical os posiciona em relação a uma referência e, na implementação atual, chega à 13ª maior (+21 semitons), passando por intervalos como a terça maior, a quinta justa e a oitava. Se aparece um pico na oitava, ele pode ser um harmônico da mesma corda. Não é, por si só, sinal de que uma segunda nota foi tocada. Por isso o visor de afinação estima uma nota por vez e o espectro não tenta dar nome a acordes.</p>
+				<p>Na bateria, a ideia é deixar passar o impacto inicial da baqueta e observar o som que continua vibrando. Os modos de vibração da pele não precisam seguir a série harmônica de uma corda. O modo experimental procura picos de ressonância no decaimento para ajudar a comparar o que acontece perto de um parafuso ou ao bater mais para o centro.</p>
+			</div>
+		</section>
+
+		<section class="chapter" aria-labelledby="primeiro-teste">
+			<p class="signal">04 / O PRIMEIRO TESTE</p>
+			<div class="prose">
+				<h2 id="primeiro-teste">Eu tocava. A tela pulava.</h2>
+				<p>Quando testei a 0.1.0 no celular, uma mensagem que passava de uma linha para duas empurrava o restante da tela. Enquanto eu deixava uma nota soar, o visor mudava depressa demais. No gráfico, os picos sumiam antes de eu conseguir comparar um com o outro, e os mais fracos se misturavam ao ruído.</p>
+				<div class="early-clips">
+					{earlyClips.map(({ file, label, caption }) => (
+						<figure class="video-record">
+							<video controls playsinline preload="none" width="480" height="680" poster={`${media}/${file}-poster.webp`} aria-label={`Lúmen 0.1.0: ${label}`}>
+								<source src={`${media}/${file}.mp4`} type="video/mp4" />
+								Seu navegador não consegue reproduzir este vídeo.
+							</video>
+							<figcaption>{caption}</figcaption>
+						</figure>
+					))}
+				</div>
+				<p>Eu conseguia dizer onde isso atrapalhava sem saber de antemão qual algoritmo mudaria o resultado. Voltei com pedidos que dava para experimentar: reservar espaço para o texto, esperar um pouco antes de trocar de nota, dar uma referência ao espectro e deixar os picos visíveis por mais tempo.</p>
+				<p>Na 0.2.0, o visor ganhou espaço fixo para os estados, confirmação da nota ao longo do tempo e suavização. Quando o sinal some por um instante, o app pode mostrar a última leitura como retida, sem mandar mexer na corda.</p>
+				<p>Também mudou a forma de ler o gráfico. Na 0.1.0, a escala de frequência era absoluta: ia de 20 Hz a 5 kHz qualquer que fosse a nota, embora a altura dos picos já fosse dada em dB relativos ao máximo de cada quadro. Na vista musical da 0.2.0, o eixo horizontal passa a mostrar intervalos em relação a uma nota de referência. O ciano mostra o espectro atual; o violeta guarda por instantes o que acabou de passar.</p>
+			</div>
+		</section>
+
+		<section class="chapter" aria-labelledby="estado">
+			<p class="signal">05 / ONDE ESTÁ HOJE</p>
+			<div class="prose">
+				<h2 id="estado">O código passa. Falta voltar ao instrumento.</h2>
+				<p>Na captura da 0.2.0, fixei o Lá (440 Hz) como alvo manual. A tela marca a terça maior, a quinta justa, a oitava e outros intervalos até a 13ª maior. A frequência do alvo continua separada da nota que o microfone capta: o gráfico usa o Lá como referência.</p>
+				<div class="app-capture">
+					<EditorialImage
+						src={`${media}/espectro-v0-2-0.webp`}
+						alt="Tela real do Lúmen 0.2.0, com alvo manual Lá a 440 Hz, eixo marcado por intervalos e traços ciano e violeta"
+						caption="Captura real da 0.2.0 no Android. A vista musical vai da referência de 440 Hz até a 13ª maior, em 1.479,98 Hz."
+						fit="contain"
+						variant="portrait"
+					/>
+				</div>
+				<p>O processamento é local: o aplicativo não pede permissão de internet, não salva o áudio e não tem anúncios. O repositório registra a compilação do APK debug 0.2.0 e 245 verificações automatizadas do processamento, da leitura e do espectro. Os testes automatizados da interface Android foram compilados, mas não executados naquela rodada. A captura mostra a interface revisada no aparelho; ainda quero voltar aos instrumentos para avaliar a leitura em uso.</p>
+				<dl class="facts">
+					{page.specifications.map(({ name, value }) => (
+						<div><dt>{name}</dt><dd>{value}</dd></div>
+					))}
+				</dl>
+				<ol class="timeline" aria-label="Marcos do projeto">
+					{page.timeline.map(({ year, title, text }) => (
+						<li><span>{year}</span><strong>{title}</strong><p>{text}</p></li>
+					))}
+				</ol>
+			</div>
+		</section>
+
+		<section class="chapter" aria-labelledby="proximos-testes">
+			<p class="signal">06 / PRÓXIMOS TESTES</p>
+			<div class="prose">
+				<h2 id="proximos-testes">O próximo teste não sai de um gerador de tons.</h2>
+				<p>Quero voltar à guitarra e ao baixo para ver se o Mi da guitarra (E2) às vezes aparece uma oitava abaixo (E1), sem confundir isso com o Mi grave real do baixo. Também quero saber se dá para acompanhar uma troca de nota sem que o visor salte nem fique atrasado, e se o rastro ajuda quando há ruído de verdade.</p>
+				<p>Falta experimentar em outros celulares e com a bateria acústica. A faixa do detector começa em 20 Hz, mas isso não quer dizer que o microfone de todo aparelho consiga captar tão baixo. A revisão independente do processamento com o Claude ficou planejada; as decisões sobre refinamento e distribuição vêm depois desses testes.</p>
+				<nav class="references" aria-label="Documentação no GitHub">
+					{references.map(({ label, file }) => (
+						<a class="text-link" href={`${repository}/blob/main/docs/${file}`} target="_blank" rel="noopener noreferrer">{label} ↗</a>
+					))}
+				</nav>
+			</div>
+		</section>
+	</main>
+	<ImageLightbox />
+	<SiteFooter rightText="PROJETO / LÚMEN" />
+</BaseLayout>
+
+<style>
+	:global(body) {
+		background-image: radial-gradient(ellipse at 82% 10%, rgb(53 232 255 / .055), transparent 32rem),
+			linear-gradient(rgb(255 255 255 / .014) 1px, transparent 1px),
+			linear-gradient(90deg, rgb(255 255 255 / .014) 1px, transparent 1px);
+		background-size: auto, 42px 42px, 42px 42px;
+	}
+
+	.project-page { width: min(1180px, calc(100% - 48px)); margin: 0 auto; padding: 0 0 100px; }
+	.hero { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); grid-template-areas: "intro icon" "meta icon"; column-gap: clamp(30px, 5vw, 70px); padding: clamp(55px, 8vw, 100px) 0 70px; }
+	.hero-copy { grid-area: intro; align-self: end; }
+	.hero-meta { grid-area: meta; }
+	.signal { margin: 0; color: var(--programacao); font: .875rem/1.55 monospace; letter-spacing: .06em; }
+	h1 { margin: 20px 0 24px; font: 800 clamp(3.5rem, 10vw, 8rem)/.88 Arial, Helvetica, sans-serif; letter-spacing: -.07em; }
+	.subtitle { margin: 0; max-width: 42ch; color: var(--muted); font: clamp(1.2rem, 2.15vw, 1.55rem)/1.55 Georgia, serif; }
+	.tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 32px; }
+	.text-link { display: inline-block; width: fit-content; margin-top: 20px; padding-bottom: 6px; border-bottom: 1px solid currentColor; color: var(--programacao); font: .875rem/1.5 monospace; }
+	.text-link:focus-visible { outline: 2px solid var(--programacao); outline-offset: 4px; }
+	.hero-icon { grid-area: icon; width: min(100%, 390px); place-self: center; }
+	.hero-icon :global(figure) { margin: 0; }
+	.hero-icon :global(.editorial-image__trigger img) { height: auto; aspect-ratio: 1; padding: 24px; }
+
+	.chapter { display: grid; grid-template-columns: minmax(150px, 210px) minmax(0, 760px); gap: clamp(28px, 5vw, 70px); border-top: 1px solid var(--line); padding: clamp(55px, 8vw, 100px) 0; }
+	h2 { margin: 0 0 28px; max-width: 15ch; font: 750 clamp(2.2rem, 5.15vw, 4.6rem)/.98 Arial, Helvetica, sans-serif; letter-spacing: -.055em; }
+	.prose { min-width: 0; }
+	.prose p { margin: 0 0 20px; color: var(--muted); font: 1.125rem/1.78 Georgia, "Times New Roman", serif; }
+	.prose p:last-child { margin-bottom: 0; }
+	.prose em { color: var(--text); }
+	.prose .art-intro { margin-top: 24px; }
+	.prose > .text-link { margin-top: 0; }
+	.sketch { max-width: 325px; }
+	.sketch :global(.editorial-image__trigger img) { height: auto; aspect-ratio: 306 / 511; }
+	.prose > :global(figure) { margin-bottom: 0; }
+	.prose > :global(figure .editorial-image__trigger img) { height: auto; aspect-ratio: 1641 / 958; }
+	.app-capture { max-width: 380px; }
+	.app-capture :global(.editorial-image__trigger img) { height: auto; aspect-ratio: 720 / 1451; }
+	.early-clips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin: 32px 0; }
+	.video-record { margin: 0; }
+	.video-record video { display: block; width: 100%; height: auto; aspect-ratio: 480 / 680; border: 1px solid var(--line); background: var(--surface); }
+	.video-record video:focus-visible { outline: 2px solid var(--programacao); outline-offset: 4px; }
+	.video-record figcaption { margin-top: 10px; color: var(--muted); font: .875rem/1.5 monospace; }
+
+	.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin: 32px 0; border: 1px solid var(--line); background: var(--line); }
+	.facts div { background: var(--surface); padding: 16px; }
+	.facts dt { color: var(--muted); font: .875rem/1.45 monospace; }
+	.facts dd { margin: 7px 0 0; line-height: 1.45; }
+	.timeline { margin: 0; padding: 0; list-style: none; }
+	.timeline li { margin-left: 6px; padding: 0 0 20px 18px; border-left: 1px solid var(--line); }
+	.timeline li:last-child { padding-bottom: 0; }
+	.timeline span { color: var(--programacao); font: .875rem/1.5 monospace; }
+	.timeline strong { display: block; margin-top: 4px; font-size: 1.05rem; }
+	.timeline p { margin-top: 3px; }
+	.references { display: flex; gap: 4px 24px; flex-wrap: wrap; }
+
+	@media (max-width: 800px) {
+		.hero, .chapter { grid-template-columns: minmax(0, 1fr); }
+		.hero { grid-template-areas: "intro" "icon" "meta"; row-gap: 24px; }
+		.tags { margin-bottom: 0; }
+		.hero-icon { width: min(100%, 300px); }
+		.chapter { gap: 14px; }
+	}
+
+	@media (max-width: 600px) {
+		.facts, .early-clips { grid-template-columns: minmax(0, 1fr); }
+	}
+</style>

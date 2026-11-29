@@ -12,11 +12,11 @@ const { item } = Astro.props;
 <article class:list={["archive-card", { unavailable: !item.url }]}>
 	{item.image && (
 		item.url ? (
-			<a class="archive-image" href={item.url} aria-label={`Abrir ${item.title}`}>
+			<a class:list={["archive-image", { "archive-image--contained": item.imageFit === "contain" }]} href={item.url} aria-label={`Abrir ${item.title}`}>
 				<img src={item.image} alt="" loading="lazy" />
 			</a>
 		) : (
-			<div class="archive-image"><img src={item.image} alt="" loading="lazy" /></div>
+			<div class:list={["archive-image", { "archive-image--contained": item.imageFit === "contain" }]}><img src={item.image} alt="" loading="lazy" /></div>
 		)
 	)}
 
@@ -57,6 +57,15 @@ const { item } = Astro.props;
 	.archive-image:hover img {
 		filter: saturate(1) contrast(1.04) brightness(.94);
 		transform: scale(1.015);
+	}
+
+	.archive-image--contained {
+		padding: 18px;
+		background: var(--surface);
+	}
+
+	.archive-image--contained img {
+		object-fit: contain;
 	}
 
 	.archive-content {

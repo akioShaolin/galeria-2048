@@ -7,7 +7,7 @@ interface Props {
 }
 
 const { project } = Astro.props;
-const containedCover = project.id === "6ear" || project.id === "optimus-sun" || project.id === "tr-serial-proxy";
+const containedCover = project.imageFit === "contain" || project.id === "6ear" || project.id === "optimus-sun" || project.id === "tr-serial-proxy";
 const circuitCover = project.id === "carregador-supervisionado";
 const scannerCover = project.id === "scanner-modbus";
 const gatewayCover = project.id === "gateway-modbus";

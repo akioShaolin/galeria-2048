@@ -17,6 +17,7 @@ export type ArchiveItem = {
 	keywords: string[];
 	url?: string;
 	image?: string;
+	imageFit?: "contain" | "cover";
 };
 
 export const archive: ArchiveItem[] = [
@@ -30,6 +31,7 @@ export const archive: ArchiveItem[] = [
 		keywords: project.keywords,
 		url: project.path,
 		image: project.image,
+		imageFit: project.imageFit,
 	})),
 	...articles.map((article) => ({
 		id: article.id,
