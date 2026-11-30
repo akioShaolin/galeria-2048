@@ -1,0 +1,114 @@
+---
+import type { ChartConfig } from "../lib/interactive-chart/data";
+
+interface Props {
+	title: string;
+	description: string;
+	config: ChartConfig;
+	presets?: { label: string; series: string[] }[];
+}
+const { title, description, config, presets = [] } = Astro.props;
+const json = JSON.stringify(config).replace(/</g, "\\u003c");
+---
+
+<interactive-chart aria-label={title}>
+	<script type="application/json" data-config set:html={json}></script>
+	<header>
+		<h3>{title}</h3>
+		<p>{description}</p>
+	</header>
+	<p data-error role="status" hidden></p>
+	<noscript><p>Ative o JavaScript para explorar os dados e selecionar pontos do gráfico.</p></noscript>
+	{presets.length > 0 && (
+		<div class="chart-presets" role="group" aria-label="Camadas do gráfico">
+			{presets.map((preset) => <button type="button" data-preset={JSON.stringify(preset.series)}>{preset.label}</button>)}
+		</div>
+	)}
+	<div class="chart-plot">
+		<canvas tabindex="0" aria-label={`${title}. Use as setas para navegar pelos pontos ou os controles após o gráfico.`}></canvas>
+		<div data-hover class="chart-tooltip" hidden aria-hidden="true"></div>
+	</div>
+	<fieldset class="chart-legend">
+		<legend>Séries visíveis</legend>
+		<div data-legend></div>
+	</fieldset>
+	<div class="chart-controls">
+		<label>Zoom
+			<select data-mode>
+				<option value="none">Desligado</option><option value="x">Horizontal (X)</option>
+				<option value="y">Vertical (Y)</option><option value="xy">Ambos (X + Y)</option>
+			</select>
+		</label>
+		<label data-drag-control hidden>Ao arrastar
+			<select data-drag><option value="pan">Mover</option><option value="box">Selecionar região</option></select>
+		</label>
+		<label data-axis-control hidden>Eixo vertical ativo <select data-axis></select></label>
+		<label data-unit-control hidden>Unidade <select data-unit><option>W</option><option>kW</option><option>MW</option></select></label>
+		<div class="chart-actions"><button type="button" data-reset>Restaurar visualização</button></div>
+		<div class="chart-zoom-controls" data-x-controls hidden>
+			<label>Amplitude X <input type="range" min="1" max="100" value="100" data-x-scale /></label>
+			<label>Posição X <input type="range" min="0" max="100" value="0" data-x-pan /></label>
+		</div>
+		<div class="chart-zoom-controls" data-y-controls hidden>
+			<label>Amplitude Y <input type="range" min="1" max="100" value="100" data-y-scale /></label>
+			<label>Posição Y <input type="range" min="0" max="100" value="0" data-y-pan /></label>
+		</div>
+	</div>
+	<p class="chart-help">Toque ou clique num ponto para inspecioná-lo. Com o zoom ligado, arraste para mover ou selecionar uma região; use Ctrl + roda para aproximar.</p>
+	<details>
+		<summary>Escalas e limites manuais</summary>
+		<p>Deixe os dois limites vazios para voltar ao intervalo configurado. Para datas, use ISO com fuso ou UTC.</p>
+		<form data-bounds class="chart-controls">
+			<label>Eixo <select data-bound-axis></select></label>
+			<label>Escala <select data-bound-scale><option value="linear">Linear</option><option value="log">Logarítmica</option></select></label>
+			<label>Mínimo <input data-bound-min autocomplete="off" /></label>
+			<label>Máximo <input data-bound-max autocomplete="off" /></label>
+			<div class="chart-actions"><button type="submit">Aplicar limites e escala</button></div>
+		</form>
+	</details>
+	<div class="chart-inspect">
+		<label>Série para inspeção <select data-inspect></select></label>
+		<label>Ponto da série <input data-point type="range" min="0" max="0" value="0" disabled /></label>
+		<button type="button" data-clear>Limpar seleção</button>
+	</div>
+	<div class="chart-detail" data-detail aria-live="polite">Nenhum ponto selecionado.</div>
+</interactive-chart>
+
+<script>
+	import { InteractiveChart } from "../lib/interactive-chart/controller";
+	if (!customElements.get("interactive-chart")) customElements.define("interactive-chart", InteractiveChart);
+</script>
+
+<style>
+	interactive-chart { display: block; min-width: 0; padding: clamp(13px, 2.7vw, 24px); border: 1px solid var(--line); background: var(--surface); font: 1rem/1.5 Arial, Helvetica, sans-serif; }
+	h3 { margin: 0; font-size: clamp(1.35rem, 3vw, 1.9rem); }
+	p { color: var(--muted); margin: 8px 0 16px; }
+	.chart-plot { position: relative; min-width: 0; border: 1px solid var(--line); background: var(--bg); }
+	canvas { display: block; width: 100%; height: clamp(270px, 44vw, 375px); touch-action: pan-y; }
+	.chart-tooltip { position: absolute; z-index: 1; inset: 6px 6px auto auto; max-width: 86%; padding: 6px 9px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: .875rem/1.5 monospace; pointer-events: none; overflow-wrap: anywhere; }
+	.chart-legend { margin: 16px 0 0; border: 1px solid var(--line); padding: 8px 10px 10px; min-width: 0; }
+	.chart-legend :global([data-legend]) { display: flex; flex-wrap: wrap; gap: 7px 16px; }
+	.chart-legend :global(label) { display: inline-flex; align-items: center; gap: 6px; min-height: 31px; cursor: pointer; }
+	.chart-legend :global(i) { width: 19px; border-top: 2px solid; }
+	.chart-controls, .chart-inspect { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin-top: 14px; align-items: end; }
+	.chart-zoom-controls, .chart-actions { grid-column: 1 / -1; }
+	.chart-zoom-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+	label, legend, .chart-help { font-size: .875rem; }
+	select, input, button { font: inherit; accent-color: var(--programacao); }
+	button, select, input:not([type="range"]) { background: var(--bg); color: var(--text); border: 1px solid var(--line); min-height: 40px; padding: 7px 9px; border-radius: 0; }
+	button { cursor: pointer; }
+	button:hover { background: var(--surface-hover); }
+	select, input:not([type="checkbox"]) { width: 100%; display: block; margin-top: 4px; }
+	.chart-inspect button, .chart-actions button { justify-self: start; }
+	summary { cursor: pointer; color: var(--programacao); padding: 8px 0; }
+	details { border-top: 1px solid var(--line); }
+	.chart-detail { padding: 10px 12px; margin-top: 12px; border: 1px solid var(--line); font: .875rem/1.65 monospace; overflow-wrap: anywhere; }
+	.chart-presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+	.chart-presets button[aria-pressed="true"] { border-color: var(--programacao); color: var(--programacao); }
+	[data-error] { color: var(--reparo); }
+	interactive-chart :is(button, canvas, select, summary, input):focus-visible, .chart-legend :global(input:focus-visible) { outline: 2px solid var(--programacao); outline-offset: 3px; }
+	[hidden] { display: none !important; }
+	@media (max-width: 560px) {
+		.chart-controls, .chart-inspect { grid-template-columns: 1fr; }
+	}
+</style>

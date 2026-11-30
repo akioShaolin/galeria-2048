@@ -1,0 +1,70 @@
+---
+import InteractiveChart from "./InteractiveChart.astro";
+import { demo } from "../lib/interactive-chart/smoothing";
+const { config, inputCount, sampled } = demo();
+const pct = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1, signDisplay: "exceptZero" });
+---
+
+<curve-smoothing-demo>
+	<div class="settings">
+		<label>Intervalo de reamostragem
+			<select data-interval><option value="1">1 min</option><option value="2">2 min</option><option value="5" selected>5 min</option><option value="10">10 min</option></select>
+		</label>
+		<label>Janela da média móvel
+			<select data-window><option>1</option><option selected>3</option><option>5</option><option>9</option><option>15</option></select>
+		</label>
+		<label class="interp"><input type="checkbox" data-interpolate checked /> Interpolação linear</label>
+	</div>
+	<dl class="counts" aria-live="polite">
+		<div><dt>Pontos brutos</dt><dd>{inputCount}</dd></div>
+		<div><dt>Após reamostragem</dt><dd data-samples>{sampled.length}</dd></div>
+		<div><dt>Variação na contagem</dt><dd data-variation>{pct.format(sampled.length / inputCount - 1)}</dd></div>
+	</dl>
+	<InteractiveChart
+		title="Laboratório de suavização"
+		description="Dados sintéticos em kW. Experimente 1 minuto: uma grade mais fina pode produzir mais pontos do que a entrada. Desmarque a interpolação para usar o vizinho mais próximo."
+		{config}
+	/>
+</curve-smoothing-demo>
+
+<script>
+	import type { InteractiveChart } from "../lib/interactive-chart/controller";
+	import { demo } from "../lib/interactive-chart/smoothing";
+
+	class CurveSmoothingDemo extends HTMLElement {
+		private controller?: AbortController;
+		connectedCallback() {
+			if (this.controller) return;
+			const signal = (this.controller = new AbortController()).signal;
+			const pct = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1, signDisplay: "exceptZero" });
+			this.addEventListener("change", event => {
+				const target = event.target;
+				if (!(target instanceof Element) || !target.matches("[data-interval], [data-window], [data-interpolate]")) return;
+				const interval = +this.querySelector<HTMLSelectElement>("[data-interval]")!.value;
+				const window = +this.querySelector<HTMLSelectElement>("[data-window]")!.value;
+				const interpolation = this.querySelector<HTMLInputElement>("[data-interpolate]")!.checked;
+				const { config, sampled, inputCount } = demo(interval, window, interpolation);
+				this.querySelector("[data-samples]")!.textContent = String(sampled.length);
+				this.querySelector("[data-variation]")!.textContent = pct.format(sampled.length / inputCount - 1);
+				void customElements.whenDefined("interactive-chart").then(() => {
+					if (!signal.aborted) void this.querySelector<InteractiveChart>("interactive-chart")?.setConfig(config, true);
+				});
+			}, { signal });
+		}
+		disconnectedCallback() { this.controller?.abort(); this.controller = undefined; }
+	}
+	if (!customElements.get("curve-smoothing-demo")) customElements.define("curve-smoothing-demo", CurveSmoothingDemo);
+</script>
+
+<style>
+	curve-smoothing-demo { display: block; font: .9375rem/1.5 Arial, Helvetica, sans-serif; }
+	.settings, .counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin: 0; border: 1px solid var(--line); border-bottom: 0; background: var(--line); }
+	.settings label, .counts div { background: var(--surface); padding: 14px; min-width: 0; }
+	.settings select { width: 100%; min-height: 40px; margin-top: 6px; padding: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+	.settings .interp { display: flex; gap: 8px; align-items: center; }
+	.settings input { accent-color: var(--programacao); }
+	.settings :is(select, input):focus-visible { outline: 2px solid var(--programacao); outline-offset: 3px; }
+	.counts dt { color: var(--muted); font-size: .875rem; }
+	.counts dd { margin: 5px 0 0; color: var(--programacao); font: 700 clamp(1rem, 3vw, 1.4rem) monospace; }
+	@media (max-width: 590px) { .settings { grid-template-columns: 1fr; } .counts div { padding: 9px; } }
+</style>

@@ -42,6 +42,33 @@ export type Project = {
 
 export const projects: Project[] = ([
 	{
+		id: "curve-lab",
+		type: "PROJETO",
+		number: "026",
+		title: "curve-lab",
+		description: "Os logs de potência estavam cheios de detalhes, mas difíceis de ler. Um script em Python colocou as medições numa grade regular e abriu caminho para comparar tendências e extremos.",
+		image: "/images/curve-lab/capa.webp",
+		imageFit: "contain",
+		path: "/projetos/curve-lab/",
+		categories: [
+			{ label: "PROGRAMAÇÃO", tone: "programacao" },
+			{ label: "AUTOMAÇÃO", tone: "automacao" },
+			{ label: "EXPERIMENTAÇÃO", tone: "experimentacao" },
+		],
+		keywords: ["curve-lab", "Python", "CSV", "JSON", "séries temporais", "interpolação", "média móvel", "potência", "Grid Export Lab"],
+		page: {
+			code: "SUAVIZAÇÃO DE SÉRIES TEMPORAIS",
+			subtitle: "Eu já tinha os logs dos medidores. O difícil era enxergar, no meio de tantos pontos, como a potência mudava ao longo do dia.",
+			status: [
+				{ label: "ESTADO", value: "REGISTRO EXPERIMENTAL", tone: "experimentacao" },
+				{ label: "FERRAMENTA", value: "PYTHON / CSV E JSON" },
+				{ label: "USO", value: "PÓS-PROCESSAMENTO OFFLINE" },
+			],
+			timeline: [],
+			specifications: [],
+		},
+	},
+	{
 		id: "lumen",
 		type: "PROJETO",
 		number: "025",

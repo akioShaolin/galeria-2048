@@ -16,6 +16,7 @@ const page = project.page;
 const ubox = articles.find(({ id }) => id === "solarview-ubox");
 const gateway = getProject("gateway-modbus");
 const reader = getProject("modbus-reader-writer");
+const curveLab = getProject("curve-lab");
 ---
 
 <BaseLayout
@@ -155,6 +156,7 @@ const reader = getProject("modbus-reader-writer");
 						<div class="prose">
 							<p>O passo seguinte reuniu no ESP8266 a leitura remota do relé, o controle PI e a comunicação RTU com os inversores. O computador deixou de comandar a malha e passou a coletar histórico e servir visualização.</p>
 							<p>O controlador também ganhou diagnóstico web, atualização OTA, descoberta por mDNS, contadores de comunicação e estatísticas em janelas de cinco minutos. Em memória ficavam médias, mínimos e máximos da potência do URP, geração dos inversores, setpoint e erro; o coletor em Python persistia o histórico.</p>
+							{curveLab?.path && <p>Antes de guardar essas estatísticas, já vinha tentando reduzir a quantidade de pontos sem perder a leitura do dia. No <a href={curveLab.path}>curve-lab</a>, eu reamostrava e suavizava o histórico depois da coleta. Aqui, a ideia tomou outro rumo: guardar a média junto com o mínimo e o máximo de cada intervalo.</p>}
 						</div>
 						<div class="responsibility-grid">
 							<article><span>ESP8266</span><strong>malha de controle</strong><p>medição remota, PI, comandos RTU e recuperação</p></article>

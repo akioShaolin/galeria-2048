@@ -1,0 +1,188 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import SiteHeader from "../../components/SiteHeader.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
+import StatusGrid from "../../components/StatusGrid.astro";
+import Tag from "../../components/Tag.astro";
+import EditorialImage from "../../components/EditorialImage.astro";
+import ImageLightbox from "../../components/ImageLightbox.astro";
+import InteractiveChart from "../../components/InteractiveChart.astro";
+import CurveSmoothingDemo from "../../components/CurveSmoothingDemo.astro";
+import { getProject } from "../../data/projects";
+import type { ChartConfig, Dataset, SeriesSpec } from "../../lib/interactive-chart/data";
+
+const project = getProject("curve-lab");
+const grid = getProject("grid-export-lab");
+if (!project?.page || !grid?.path) throw new Error("Dados de curve-lab ou Grid Export Lab não encontrados.");
+const page = project.page;
+const repository = "https://github.com/akioShaolin/curve-lab";
+const repoFile = (file: string) => `${repository}/blob/main/${file}`;
+const resources = [
+	{ label: "GUIA DE USO", file: "README.md" },
+	{ label: "HISTÓRICO DE MUDANÇAS", file: "CHANGELOG.md" },
+	{ label: "TESTES DO CLI", file: "tests/test_curve.py" },
+	{ label: "LICENÇA MIT", file: "LICENSE" },
+];
+const source = (file: string): Dataset => ({
+	url: `/downloads/curve-lab/${file}.csv`, format: "csv", delimiter: ",", x: { kind: "number", column: "tempo_s" },
+});
+const channels = [
+	{ id: "total", label: "Potência total", color: "#00d9ff", y: "Pt_W", dash: [] },
+	{ id: "inverter", label: "Potência do inversor", color: "#ff8a00", y: "pot_inv_atual_W", dash: [] },
+	{ id: "sp", label: "Setpoint", color: "#cfff00", y: "SP_W", dash: [8, 4] },
+];
+const historicalSeries: SeriesSpec[] = ["bruto", "suavizado"].flatMap(dataset => channels.map(channel => ({
+	...channel, id: `${dataset}-${channel.id}`, label: `${channel.label} / ${dataset}`, axis: "power", unit: "W",
+	source: dataset, dash: dataset === "bruto" ? (channel.id === "sp" ? [8, 5, 2, 5] : [2, 4]) : channel.dash,
+	kind: dataset === "suavizado" ? "averaged" : channel.id === "sp" ? "reference" : "measured",
+	gap: dataset === "bruto" ? 300 : undefined, visible: dataset === "suavizado",
+})));
+const historical: ChartConfig = {
+	x: { kind: "number", label: "Tempo decorrido", unit: "s", display: "elapsed" },
+	axes: [{ id: "power", label: "Potência", unit: "kW" }],
+	datasets: { bruto: source("ensaio-bruto"), suavizado: source("ensaio-suavizado") },
+	series: historicalSeries,
+	shadedX: [[3528, 4008], [10394, 10778], [13458, 15158]],
+};
+const presets = [
+	{ label: "Bruto", series: historicalSeries.filter(s => s.id.startsWith("bruto-")).map(s => s.id) },
+	{ label: "Suavizado", series: historicalSeries.filter(s => s.id.startsWith("suavizado-")).map(s => s.id) },
+	{ label: "Sobrepor", series: historicalSeries.map(s => s.id) },
+];
+---
+
+<BaseLayout title="curve-lab — Suavização de séries temporais | Galeria -2048" description={project.description} image={project.image} keywords={project.keywords} type="article">
+	<SiteHeader accent="var(--programacao)" />
+	<main class="container curve-page">
+		<header class="hero">
+			<p class="section-code">{project.type} / {project.number} / {page.code}</p>
+			<h1>{project.title}</h1>
+			<p class="subtitle">{page.subtitle}</p>
+			<div class="tags">{project.categories.map(({ label, tone }) => <Tag {label} {tone} />)}</div>
+			<div class="status"><StatusGrid items={page.status} /></div>
+			<a class="resource" href={repository} target="_blank" rel="noopener noreferrer">CURVE-LAB NO GITHUB ↗</a>
+			<div class="cover">
+				<EditorialImage
+					src={project.image}
+					alt="Arte do curve-lab com dois gráficos: curvas irregulares à esquerda e linhas suavizadas à direita, separadas por uma seta"
+					caption="Ilustração de capa. A comparação com os valores do ensaio aparece adiante."
+					fit="contain"
+					eager
+				/>
+			</div>
+		</header>
+
+		<section class="chapter" aria-labelledby="origem">
+			<p class="section-code">01 / OS LOGS</p>
+			<div class="prose">
+				<h2 id="origem">Eu tinha os dados. Faltava enxergar a curva.</h2>
+				<p>Eu já registrava a potência dos medidores. Quando jogava tudo no gráfico, a curva ficava estranha: os intervalos nem sempre eram regulares, havia muitos pontos e as variações rápidas chamavam mais atenção do que o movimento ao longo do dia. Aquilo não queria dizer que toda queda fosse ruído. Eu queria outra maneira de ler o que estava gravado.</p>
+				<p>Pedi ao ChatGPT um script de linha de comando em Python que abrisse CSV ou JSON, deixasse escolher a coluna e calculasse a média dos pontos vizinhos. Queria também decidir a distância entre os pontos novos e ter a opção de interpolar. A primeira versão esperava números no eixo X. Os meus arquivos começavam com data e hora.</p>
+				<p>Primeiro passei <code>--interval 60.0s</code>, mas o argumento só aceitava números. Troquei por <code>60.0</code> e a falha mudou de lugar: agora era o programa tentando ler uma data como número. Resolvi os dois problemas e ainda levei um susto no Excel. Na configuração brasileira, ele lia certos pontos decimais como separadores de milhar. A potência parecia ter crescido várias ordens de grandeza antes mesmo de eu olhar a curva. Era um problema de exportação, não do medidor.</p>
+				<p>A <a href={repoFile("history/suavizar_curva_original.py")} target="_blank" rel="noopener noreferrer">versão histórica do script</a> guarda o código que já lia datas e que usei para gerar as curvas do ensaio.</p>
+			</div>
+		</section>
+
+		<section class="chapter" aria-labelledby="metodo">
+			<p class="section-code">02 / O QUE O SCRIPT FAZ</p>
+			<div class="prose">
+				<h2 id="metodo">Ajustar o relógio antes de fazer a média.</h2>
+				<h3>Primeiro, uma grade regular</h3>
+				<p>O <a href={repoFile("suavizar_curva.py")} target="_blank" rel="noopener noreferrer"><code>suavizar_curva.py</code></a> interpreta a data e a hora, ordena os pares de tempo e valor <code>(tᵢ, yᵢ)</code> e, por padrão, usa o último valor válido quando o mesmo instante aparece mais de uma vez. A grade começa no primeiro ponto válido e caminha de <code>Δt</code> em <code>Δt</code> até o último instante. Com <code>--interval 5min</code>, ela não começa necessariamente em um múltiplo de cinco no relógio.</p>
+				<p class="equation"><code>Tₖ = t₀ + k · Δt</code>, com <code>k ≥ 0</code> e <code>Tₖ ≤ t<sub>último</sub></code>.</p>
+				<h3>Depois, um valor para cada instante da grade</h3>
+				<p>Com <code>--interp</code>, o valor fica sobre a reta entre as duas amostras vizinhas. Se medi 100 kW às 8h e 160 kW às 8h10, a estimativa às 8h05 é 130 kW. Isso não revela um pico que tenha ocorrido sem ser gravado. Sem interpolação, o script usa a amostra mais próxima; no empate, fica com a anterior. Esse modo pode repetir valores e formar degraus.</p>
+				<p class="equation"><code>y(T) = yₐ + (yᵦ − yₐ) · (T − tₐ) / (tᵦ − tₐ)</code></p>
+				<h3>Por fim, a média móvel centrada</h3>
+				<p>Uma janela ímpar coloca a mesma quantidade de pontos de cada lado do centro. Com <code>N = 2m + 1</code>, o script soma os valores reamostrados de <code>k − m</code> a <code>k + m</code> e divide pela quantidade válida. Nas pontas, usa uma janela menor; sem valores válidos, o resultado fica vazio. Com 100, 160 e 110 kW, a média é aproximadamente 123,33 kW. Numa grade de cinco minutos, os três pontos ocupam dez minutos entre o primeiro e o último. Não é a média de todas as medições brutas de cada bloco de cinco minutos.</p>
+				<p>Janela 1 deixa a grade como está. As janelas 3 e 5 ainda deixam mudanças rápidas visíveis; 9 e 15 espalham mais cada pico pelos vizinhos. Numa região de amostragem uniforme, é um filtro de resposta finita ao impulso (FIR) com pesos iguais a <code>1/N</code>. A média tende a atenuar oscilações rápidas, mas a atenuação varia com a frequência: não é um filtro passa-baixas ideal.</p>
+				<p class="equation"><code>|H(f)| = |sen(π · N · f · Δt) / (N · sen(π · f · Δt))|</code>, com ganho 1 em frequência zero (e nos pontos equivalentes por continuidade).</p>
+			</div>
+		</section>
+
+		<section class="chapter" aria-labelledby="demonstracao">
+			<p class="section-code">03 / EXPERIMENTE</p>
+			<div>
+				<div class="prose">
+					<h2 id="demonstracao">O que muda quando a janela cresce?</h2>
+					<p>Comece com a janela 3. Ligue a camada reamostrada e examine um ponto para ver de onde veio seu valor. Depois passe para 15 e compare o que some junto com as oscilações. Este primeiro gráfico foi feito com dados sintéticos.</p>
+					<p>Para experimentar o script no terminal, o repositório traz outros exemplos sintéticos em <a href={repoFile("examples/synthetic.csv")} target="_blank" rel="noopener noreferrer">CSV</a> e <a href={repoFile("examples/synthetic.json")} target="_blank" rel="noopener noreferrer">JSON</a>.</p>
+				</div>
+				<CurveSmoothingDemo />
+			</div>
+		</section>
+
+		<section class="chapter" aria-labelledby="ensaio">
+			<p class="section-code">04 / ENSAIO DE 17/03/2026</p>
+			<div>
+				<div class="prose">
+					<h2 id="ensaio">O mesmo ensaio, com duas leituras.</h2>
+					<p>No ensaio em que o computador ainda controlava a geração, o log tinha 17.695 registros. Reamostrei potência total, potência do inversor e setpoint a cada cinco minutos, com interpolação linear e janela de três pontos. Sobram 102 pontos por série: 99,42% menos pontos representados, não 99,42% menos ruído.</p>
+					<p>O gráfico usa tempo decorrido, sem a hora do relógio, e mantém os valores originais dessas três séries. Troque entre Bruto, Suavizado e Sobrepor: os limites dos eixos não mudam com a camada. As faixas sombreadas marcam as três lacunas de mais de cinco minutos. O bruto interrompe o traço nesses intervalos; a curva histórica manteve a interpolação nessas regiões. A cor identifica a grandeza; o tracejado e os nomes distinguem as camadas.</p>
+				</div>
+				<InteractiveChart title="Potência ao longo do ensaio" description="Medições e setpoint do ensaio de 17/03/2026. As faixas sombreadas indicam intervalos sem pontos brutos; não indicam potência zero." config={historical} {presets} />
+				<div class="historical-image">
+					<EditorialImage
+						src="/images/grid-export-lab/controle-de-geracao-2026-03-17.webp"
+						alt="Gráfico apresentado no Grid Export Lab, com a potência total em azul, a do inversor em laranja e o setpoint em verde"
+						caption="Gráfico histórico já apresentado no Grid Export Lab. As curvas foram suavizadas depois da coleta."
+						fit="contain"
+						variant="detail"
+					/>
+				</div>
+			</div>
+		</section>
+
+		<section class="chapter" aria-labelledby="continuidade">
+			<p class="section-code">05 / GUARDAR OS EXTREMOS</p>
+			<div class="prose">
+				<h2 id="continuidade">Uma média não conta tudo.</h2>
+				<p>O curve-lab veio antes da maneira como passei a resumir as medições no <a href={grid.path}>Grid Export Lab</a>. Aqui, eu montava outra grade e suavizava o que já tinha gravado. Mais adiante, passei a guardar a média, o mínimo e o máximo de cada intervalo. São respostas diferentes para a mesma pergunta: o que vale levar adiante quando há pontos demais?</p>
+				<p>Se em um intervalo aparecem 100, 160 e 110 kW, a média aritmética é 123,33 kW, mas guardar também 100 e 160 kW preserva os extremos do intervalo. Dá para desenhar uma barra de mínimo a máximo e marcar a média. Lembra um gráfico de velas, mas não é OHLC: não há abertura nem fechamento. Sem amostras, o intervalo fica vazio, não em zero. Mesmo com os extremos preservados, já não dá para recuperar a ordem ou o tempo entre as amostras. Uma média simples das amostras também pode diferir de uma média ponderada pelo tempo quando os intervalos são irregulares.</p>
+			</div>
+		</section>
+
+		<section class="chapter" aria-labelledby="limites">
+			<p class="section-code">06 / O QUE NÃO MUDA</p>
+			<div class="prose">
+				<h2 id="limites">A curva mudou. A instalação, não.</h2>
+				<p>Na média centrada, preciso das amostras dos dois lados. Funciona bem para olhar o histórico, mas não para obter o mesmo resultado em tempo real sem esperar os pontos seguintes. Se eu reduzir a taxa antes de filtrar, oscilações rápidas também podem aparecer como padrões mais lentos: é a aliasagem, e arredondar o traço na tela não resolve.</p>
+				<p>O método pode esconder picos, inventar uma transição plausível no meio de uma lacuna longa e alterar a área sob a curva. Para olhar atuação de proteção, limites instantâneos, conformidade, ajuste de controle ou energia, eu volto ao registro bruto e à forma como ele foi coletado. Dá para usar a mesma ideia para explorar séries de tensão, corrente, temperatura, telemetria de baterias e veículos ou ensaios de bancada — sem confundir uma curva mais legível com um processo mais estável.</p>
+				<nav class="resource-links" aria-label="Documentação e testes do curve-lab">
+					{resources.map(({ label, file }) => (
+						<a class="resource" href={repoFile(file)} target="_blank" rel="noopener noreferrer">{label} ↗</a>
+					))}
+				</nav>
+			</div>
+		</section>
+	</main>
+	<ImageLightbox />
+	<SiteFooter rightText="PROJETO / CURVE-LAB" />
+</BaseLayout>
+
+<style>
+	.curve-page { font-family: Arial, Helvetica, sans-serif; padding-bottom: 80px; }
+	.hero { padding: clamp(54px, 9vw, 112px) 0 45px; }
+	.section-code { margin: 0; color: var(--programacao); font: .875rem/1.55 monospace; letter-spacing: .06em; }
+	h1 { margin: 20px 0 18px; font: 800 clamp(3.9rem, 11vw, 9rem)/.88 Arial, sans-serif; letter-spacing: -.075em; overflow-wrap: anywhere; }
+	.subtitle { max-width: 660px; margin: 0; color: var(--muted); font: clamp(1.18rem, 2.3vw, 1.55rem)/1.55 Georgia, serif; }
+	.tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 25px 0; }
+	.status { max-width: 790px; }
+	.cover :global(.editorial-image__trigger img) { height: auto; aspect-ratio: 2; }
+	.chapter { display: grid; grid-template-columns: minmax(125px, 185px) minmax(0, 1fr); gap: clamp(20px, 5vw, 62px); border-top: 1px solid var(--line); padding: clamp(52px, 7vw, 94px) 0; }
+	.chapter > div { min-width: 0; }
+	h2 { max-width: 17ch; margin: 0 0 24px; font: 750 clamp(2.1rem, 5.2vw, 4.35rem)/.99 Arial, sans-serif; letter-spacing: -.05em; }
+	.prose { max-width: 760px; }
+	.prose h3 { margin: 27px 0 10px; font-size: 1.22rem; }
+	.prose p { margin: 0 0 20px; color: var(--muted); font: 1.125rem/1.76 Georgia, serif; }
+	.prose code { color: var(--text); font-size: .89em; overflow-wrap: anywhere; }
+	.prose .equation { padding: 10px 14px; border-left: 2px solid var(--programacao); background: var(--surface); }
+	.prose a, .resource { color: var(--programacao); text-decoration: underline; text-underline-offset: 4px; }
+	.prose a code { color: inherit; }
+	.prose a:focus-visible, .resource:focus-visible { outline: 2px solid var(--programacao); outline-offset: 4px; }
+	.resource { display: inline-block; font: .875rem/1.55 monospace; }
+	.hero > .resource { margin-top: 20px; }
+	.resource-links { display: flex; flex-wrap: wrap; gap: 10px 24px; }
+	.historical-image { max-width: 850px; }
+	@media (max-width: 840px) { .chapter { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
+</style>

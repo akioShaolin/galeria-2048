@@ -275,6 +275,15 @@ export const relationships: ContentRelationship[] = [
 		label: "SCANNER PASSOU A SER REMOTO",
 		description: "A funcionalidade remota foi integrada ao Scanner",
 	},
+	{
+		id: "curve-lab__grid-export-lab",
+		source: "curve-lab",
+		target: "grid-export-lab",
+		kind: "parentesco",
+		subtype: "funcionalidade_herdada",
+		label: "O CURVE LAB PASSOU A FAZER PARTE DO GRID EXPORT LAB",
+		description: "Os registros estatísticos foram integrados ao ESP8266",
+	},
 ];
 
 export function getRelatedArchiveItem(id: string): (ArchiveItem & { url: string }) | undefined {
