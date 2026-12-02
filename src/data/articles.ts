@@ -6,12 +6,31 @@ export type Article = {
 	title: string;
 	description: string;
 	image: string;
+	imageFit?: "contain" | "cover";
 	path: string;
 	areas: { label: string; tone: string }[];
 	keywords: string[];
 };
 
 export const articles: Article[] = [
+	{
+		id: "construcao-espectral",
+		type: "ARTIGO / REFERÊNCIA TÉCNICA",
+		code: "FOURIER / SINAIS",
+		label: "ARTIGO / MATEMÁTICA APLICADA",
+		title: "Construção Espectral",
+		description: "Uma carga curta parecia voltar de madrugada. A pergunta abriu caminho para Fourier, timbre, correntes no neutro e um artigo que se constrói harmônica por harmônica.",
+		image: "/images/artigos/construcao-espectral/osciloscopio.webp",
+		imageFit: "contain",
+		path: "/artigos/construcao-espectral/",
+		areas: [
+			{ label: "MATEMÁTICA APLICADA", tone: "matematica-aplicada" },
+			{ label: "ELETRÔNICA", tone: "eletronica" },
+			{ label: "ÁUDIO", tone: "audio" },
+			{ label: "PROGRAMAÇÃO", tone: "programacao" },
+		],
+		keywords: ["Fourier", "FFT", "DTSU666", "potência ativa", "harmônicas", "sinais", "aliasing", "timbre", "séries de Fourier"],
+	},
 	{
 		id: "rtc-ds1307",
 		type: "ARTIGO / REFERÊNCIA TÉCNICA",

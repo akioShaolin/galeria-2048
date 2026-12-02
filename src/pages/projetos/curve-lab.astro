@@ -51,7 +51,7 @@ const presets = [
 ];
 ---
 
-<BaseLayout title="curve-lab — Suavização de séries temporais | Galeria -2048" description={project.description} image={project.image} keywords={project.keywords} type="article">
+<BaseLayout title={`${project.title} — Suavização de séries temporais | Galeria -2048`} description={project.description} image={project.image} keywords={project.keywords} type="article">
 	<SiteHeader accent="var(--programacao)" />
 	<main class="container curve-page">
 		<header class="hero">
@@ -60,11 +60,11 @@ const presets = [
 			<p class="subtitle">{page.subtitle}</p>
 			<div class="tags">{project.categories.map(({ label, tone }) => <Tag {label} {tone} />)}</div>
 			<div class="status"><StatusGrid items={page.status} /></div>
-			<a class="resource" href={repository} target="_blank" rel="noopener noreferrer">CURVE-LAB NO GITHUB ↗</a>
+			<a class="resource" href={repository} target="_blank" rel="noopener noreferrer">{project.title} NO GITHUB ↗</a>
 			<div class="cover">
 				<EditorialImage
 					src={project.image}
-					alt="Arte do curve-lab com dois gráficos: curvas irregulares à esquerda e linhas suavizadas à direita, separadas por uma seta"
+					alt={`Arte do ${project.title} com dois gráficos: curvas irregulares à esquerda e linhas suavizadas à direita, separadas por uma seta`}
 					caption="Ilustração de capa. A comparação com os valores do ensaio aparece adiante."
 					fit="contain"
 					eager
@@ -137,7 +137,7 @@ const presets = [
 			<p class="section-code">05 / GUARDAR OS EXTREMOS</p>
 			<div class="prose">
 				<h2 id="continuidade">Uma média não conta tudo.</h2>
-				<p>O curve-lab veio antes da maneira como passei a resumir as medições no <a href={grid.path}>Grid Export Lab</a>. Aqui, eu montava outra grade e suavizava o que já tinha gravado. Mais adiante, passei a guardar a média, o mínimo e o máximo de cada intervalo. São respostas diferentes para a mesma pergunta: o que vale levar adiante quando há pontos demais?</p>
+				<p>O {project.title} veio antes da maneira como passei a resumir as medições no <a href={grid.path}>Grid Export Lab</a>. Aqui, eu montava outra grade e suavizava o que já tinha gravado. Mais adiante, passei a guardar a média, o mínimo e o máximo de cada intervalo. São respostas diferentes para a mesma pergunta: o que vale levar adiante quando há pontos demais?</p>
 				<p>Se em um intervalo aparecem 100, 160 e 110 kW, a média aritmética é 123,33 kW, mas guardar também 100 e 160 kW preserva os extremos do intervalo. Dá para desenhar uma barra de mínimo a máximo e marcar a média. Lembra um gráfico de velas, mas não é OHLC: não há abertura nem fechamento. Sem amostras, o intervalo fica vazio, não em zero. Mesmo com os extremos preservados, já não dá para recuperar a ordem ou o tempo entre as amostras. Uma média simples das amostras também pode diferir de uma média ponderada pelo tempo quando os intervalos são irregulares.</p>
 			</div>
 		</section>
@@ -148,7 +148,7 @@ const presets = [
 				<h2 id="limites">A curva mudou. A instalação, não.</h2>
 				<p>Na média centrada, preciso das amostras dos dois lados. Funciona bem para olhar o histórico, mas não para obter o mesmo resultado em tempo real sem esperar os pontos seguintes. Se eu reduzir a taxa antes de filtrar, oscilações rápidas também podem aparecer como padrões mais lentos: é a aliasagem, e arredondar o traço na tela não resolve.</p>
 				<p>O método pode esconder picos, inventar uma transição plausível no meio de uma lacuna longa e alterar a área sob a curva. Para olhar atuação de proteção, limites instantâneos, conformidade, ajuste de controle ou energia, eu volto ao registro bruto e à forma como ele foi coletado. Dá para usar a mesma ideia para explorar séries de tensão, corrente, temperatura, telemetria de baterias e veículos ou ensaios de bancada — sem confundir uma curva mais legível com um processo mais estável.</p>
-				<nav class="resource-links" aria-label="Documentação e testes do curve-lab">
+				<nav class="resource-links" aria-label={`Documentação e testes do ${project.title}`}>
 					{resources.map(({ label, file }) => (
 						<a class="resource" href={repoFile(file)} target="_blank" rel="noopener noreferrer">{label} ↗</a>
 					))}
@@ -157,7 +157,7 @@ const presets = [
 		</section>
 	</main>
 	<ImageLightbox />
-	<SiteFooter rightText="PROJETO / CURVE-LAB" />
+	<SiteFooter rightText={`PROJETO / ${project.title}`} />
 </BaseLayout>
 
 <style>

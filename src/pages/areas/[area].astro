@@ -53,6 +53,7 @@ const displayName = currentArea.label.charAt(0) + currentArea.label.slice(1).toL
 			line-height: .86;
 			letter-spacing: -.065em;
 		}
+		h1.long-title { font-size: clamp(2.3rem, 7.8vw, 6.5rem); overflow-wrap: anywhere; }
 
 		.area-content {
 			padding: 80px 0 110px;
@@ -93,7 +94,7 @@ const displayName = currentArea.label.charAt(0) + currentArea.label.slice(1).toL
 		<main class="container">
 			<header class="area-hero">
 				<div class="eyebrow">[ SYSTEM / ÁREA ]</div>
-				<h1>{currentArea.label}</h1>
+				<h1 class:list={{ "long-title": currentArea.slug === "matematica-aplicada" }}>{currentArea.label}</h1>
 			</header>
 
 			<section class="area-content">

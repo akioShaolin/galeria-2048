@@ -4,7 +4,33 @@ Preserve dois arquivos com papéis diferentes: o **original**, que registra o pr
 
 - Originais aprovados: `public/downloads/<projeto>/`.
 - Modelos de visualização: `public/models/<projeto>/`.
-- Visualizador compartilhado: `src/components/ModelViewer3D.astro`, com carregamento sob demanda. O modo padrão é `pcb`; use `viewMode="object"` para peças mecânicas. `initialOrbit` ajusta o enquadramento por artefato e o botão **Reenquadrar** volta a essa vista.
+- Visualizador compartilhado: [ModelViewer3D.astro](../../src/components/ModelViewer3D.astro),
+  que usa `@google/model-viewer` instalado no projeto.
+
+```text
+Original aprovado → conversão local → GLB em public/models/
+         ↓                                ↓
+  original para baixar             visualizador no navegador
+```
+
+## Componente
+
+| Propriedade | Uso |
+| --- | --- |
+| `src` | URL do modelo para a web; o acervo usa GLB autocontido, no formato binário do glTF. |
+| `alt` | Descrição do objeto, placa ou peça. |
+| `viewMode` | `pcb` (padrão) exibe vistas superior e inferior; `object` usa apresentação para peça mecânica. |
+| `initialOrbit` | Órbita inicial opcional, também usada por **Reenquadrar**. |
+| `downloadHref` | Link opcional para o original aprovado. |
+| `downloadLabel` | Legenda do link, por padrão **BAIXAR ARQUIVO**. |
+
+Os controles de câmera permitem girar e aproximar; o componente usa
+`touch-action="pan-y"` para a rolagem vertical da página, além de pinça
+e deslocamento com dois dedos. Os botões de vista e de reenquadramento
+são controles HTML acessíveis por teclado. Cada visualizador tem estado
+e botões próprios. O modelo carrega sob demanda; há estado de carregamento,
+aviso de erro e mensagem para JavaScript desativado. O download, quando
+informado, não depende do carregamento do modelo.
 
 ## Conversão local
 
@@ -14,6 +40,23 @@ Preserve dois arquivos com papéis diferentes: o **original**, que registra o pr
 
 Converta uma vez, fora do runtime. O navegador recebe GLBs autocontidos, não conversores ou bibliotecas de fabricação. Use visualizadores separados para peças independentes; uma montagem adicional só faz sentido quando há referência para a posição relativa.
 
+### Exemplos no acervo
+
+- [Wattímetro Wireless](../../src/pages/projetos/wattimetro-wireless.astro):
+  `public/models/wattimetro-wireless/pcb.glb` deriva do pacote de fabricação
+  da placa de março, `public/downloads/wattimetro-wireless/gerber.zip`.
+  É a placa sem componentes, reconstruída para consulta, não o CAD de 2020.
+- [555 Discreto](../../src/pages/projetos/555-discreto.astro):
+  a placa usa o GLB e o Gerber do próprio projeto. As duas pernas têm
+  visualizadores independentes: `perna-esquerda.glb` aponta para
+  `suporte-parte-1.stl`; `perna-direita.glb`, para `suporte-parte-2.stl`.
+
+O repositório contém os originais distribuídos e os GLBs, mas não uma CLI
+de conversão desses modelos. Não há um comando local versionado para
+reproduzir as malhas a partir dos originais. STL, Gerber e Excellon não
+são carregados diretamente pelo visualizador; STEP, 3MF e OBJ são
+possíveis entradas de conversores externos, não formatos usados aqui.
+
 ## Validação
 
 1. Compare a orientação e a proporção com a fonte. Em PCBs, inspecione as duas faces, os furos, a visibilidade das trilhas e a ausência de superfícies sobrepostas.
@@ -21,3 +64,8 @@ Converta uma vez, fora do runtime. O navegador recebe GLBs autocontidos, não co
 3. Meça o tamanho dos GLBs. Reduza o peso sem apagar furos, encaixes, trilhas ou serigrafia.
 4. Abra cada modelo no componente. Confira enquadramento, rotação, zoom, deslocamento, toque, rolagem da página, controles por teclado, foco, carregamento e fallback. Com várias instâncias, teste se os controles agem apenas no visualizador correto.
 5. Confira desktop e mobile, os links dos originais, o console e `npm run build`. Na página, explique que os modelos são versões de visualização geradas a partir do acervo.
+
+Se os furos não coincidirem com os pads, corrija a transformação na
+conversão, não girando a câmera ou espelhando apenas a vista inferior.
+Se o navegador não carregar o modelo, teste a URL do GLB e o console
+antes de reexportar; mantenha o original baixável.

@@ -43,6 +43,7 @@ export const archive: ArchiveItem[] = [
 		keywords: article.keywords,
 		url: article.path,
 		image: article.image,
+		imageFit: article.imageFit,
 	})),
 	...workshop.map((entry) => ({
 		id: entry.id,

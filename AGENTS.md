@@ -25,6 +25,8 @@ Para implementar ou modificar artefatos 3D interativos, leia também `docs/3d-ar
 
 Para usar ou modificar gráficos interativos, consulte `docs/interactive-charts/README.md`.
 
+Para alterar relações, layout ou interações do Monster Hub, leia `docs/monster-hub/README.md`. Os demais guias e componentes estão em `docs/README.md`.
+
 # 1. Sobre o projeto
 
 A **Galeria -2048** é um acervo pessoal e público mantido por **akioShaolin**.

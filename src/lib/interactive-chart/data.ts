@@ -27,7 +27,8 @@ export type Dataset = {
 export type SeriesSpec = {
 	id: string; label: string; axis: string; unit: string; color: string; dash?: number[];
 	visible?: boolean; gap?: number; kind?: Provenance;
-	type?: "line" | "scatter" | "line-points" | "reference" | "band" | "whisker";
+	type?: "line" | "scatter" | "line-points" | "reference" | "band" | "whisker" | "stem";
+	baseline?: number;
 } & (
 	| { source: string; y: string; lower?: string; upper?: string; provenance?: string; sourceX?: string; count?: string }
 	| { points: Point[] }

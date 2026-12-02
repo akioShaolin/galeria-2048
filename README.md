@@ -61,7 +61,7 @@ src/layouts/            Layout base do site
 src/pages/              Rotas e páginas
 src/styles/global.css   Tokens e estilos globais
 AGENTS.md               Referência visual, editorial e técnica
-CLAUDE.md               Espelho das instruções para outros agentes
+CLAUDE.md               Espelho das instruções canônicas de AGENTS.md
 ```
 
 ## Organização do acervo
@@ -81,15 +81,25 @@ Cards com páginas publicadas funcionam como links. Projetos futuros são aprese
 
 Imagens ampliáveis usam `EditorialImage.astro` junto de `ImageLightbox.astro`. Relações entre conteúdos são apresentadas por `LineageGraph.astro` sem duplicar relações direcionais no cadastro.
 
+## Guias técnicos
+
+- [Monster Hub](docs/monster-hub/README.md) — cadastro histórico, validação e layout do grafo.
+- [Gráficos interativos](docs/interactive-charts/README.md) — dados locais, zoom, inspeção e exemplos do CURVE LAB.
+- [Artefatos 3D](docs/3d-artifacts/README.md) — modelos GLB, fontes históricas e inspeção de placas e peças.
+- [Índice da documentação](docs/README.md) — edição, componentes compartilhados e Construção Espectral.
+
 ## Publicação
 
 A publicação é automatizada no GitHub Pages pela workflow `.github/workflows/astro.yml`, executada em alterações na branch `main`. O domínio próprio configurado é:
 
 ```text
-https://galeria-2048.com.br
+https://www.galeria-2048.com.br
 ```
 
-O workflow instala as dependências com `npm ci`, executa `npm run build` e publica o conteúdo estático de `dist/`. O arquivo `public/CNAME` deve ser preservado.
+O workflow também pode ser disparado manualmente. Usa Node.js 24, instala
+as dependências com `npm ci`, executa `npm run build` e publica `dist/`.
+O domínio de `public/CNAME` coincide com o definido em `astro.config.mjs`,
+usado nas URLs canônicas e no sitemap. Preserve o CNAME ao alterar a publicação.
 
 ## Validação antes de publicar
 

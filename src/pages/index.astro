@@ -735,6 +735,10 @@ import { workshop } from "../data/workshop";
 				letter-spacing: -.045em;
 			}
 
+			.article-card-title--uppercase {
+				text-transform: uppercase;
+			}
+
 			.article-description {
 				max-width: 690px;
 				color: var(--muted);
@@ -1042,12 +1046,12 @@ import { workshop } from "../data/workshop";
 
 					{articles.map((article) => (
 						<article class="article-card">
-                    <a class:list={["article-image", { "article-image--contained": article.id === "sniffing-usb-wireshark" || article.id === "sk1-project" || article.id === "greenway-bms-rs485" }]} href={article.path} aria-label={`Abrir ${article.title}`}>
+                    <a class:list={["article-image", { "article-image--contained": article.imageFit === "contain" || article.id === "sniffing-usb-wireshark" || article.id === "sk1-project" || article.id === "greenway-bms-rs485" }]} href={article.path} aria-label={`Abrir ${article.title}`}>
 								<img src={article.image} alt={article.title} />
 							</a>
 							<div class="article-card-content">
 								<div class="article-label">{article.label}</div>
-								<h2><a href={article.path}>{article.title}</a></h2>
+								<h2 class:list={{ "article-card-title--uppercase": article.id === "construcao-espectral" }}><a href={article.path}>{article.title}</a></h2>
 								<div class="article-description">{article.description}</div>
 								<div class="article-areas">
 									{article.areas.map(({ label, tone }) => <Tag label={label} tone={tone} compact />)}

@@ -134,7 +134,7 @@ const grid = getProject("grid-export-lab");
 					<div><dt>Túnel RTU sobre TCP</dt><dd>Carrega o quadro original por outra rede. Quem decide o que ler ou escrever continua fora do túnel.</dd></div>
 					<div><dt>Gateway de aplicação</dt><dd>Recebe um pedido numa interface, decide qual operação executar e devolve um resultado. Pode fazer leituras por conta própria e disponibilizá-las depois.</dd></div>
 				</dl>
-				<p>Passar Modbus RTU por TCP não torna o serviço <strong>Modbus TCP</strong>. No padrão, a mensagem traz o <a href="https://www.modbus.org/docs/Modbus_Messaging_Implementation_Guide_V1_0b.pdf">cabeçalho MBAP</a> em vez do enquadramento serial. Nem o túnel nem o serviço de comandos em texto usavam esse cabeçalho.</p>
+				<p>Passar Modbus RTU por TCP não torna o serviço <strong>Modbus TCP</strong>. No padrão, a mensagem traz o <a href="https://www.modbus.org/file/secure/messagingimplementationguide.pdf#page=5">cabeçalho MBAP</a> em vez do enquadramento serial. Nem o túnel nem o serviço de comandos em texto usavam esse cabeçalho.</p>
 			</div>
 		</section>
 

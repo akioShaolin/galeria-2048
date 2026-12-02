@@ -2,8 +2,13 @@
 
 `src/components/InteractiveChart.astro` apresenta dados locais com eixos
 independentes. Use `CurveSmoothingDemo.astro` para ver um exemplo de controles
-que recalculam uma série; a [página do curve-lab](../../src/pages/projetos/curve-lab.astro)
+que recalculam uma série; a [página do CURVE LAB](../../src/pages/projetos/curve-lab.astro)
 também mostra CSVs sobrepostos com limites compartilhados.
+
+Para novos gráficos cartesianos da Galeria, prefira este visualizador para
+que o leitor tenha os mesmos controles de zoom e inspeção. Uma imagem estática
+continua útil como alternativa sem JavaScript; para medições privadas, use
+somente resumos autorizados antes de disponibilizar dados ao navegador.
 
 ## Escolha técnica
 
@@ -14,6 +19,23 @@ também seriam opções para séries temporais. Aqui o volume é moderado e o
 requisito específico é decidir quais pontos e lacunas entram só no desenho,
 sem perder a seleção dos registros originais. A implementação nativa evita
 levar outra biblioteca e seus plugins ao site.
+
+## Da fonte ao gráfico
+
+```text
+ChartConfig → data.ts → séries normalizadas e ordenadas
+                                 ↓
+                 controller.ts → domínios, seleção e eventos
+                                 ↓
+                  render.ts → coordenadas em pixels → Canvas 2D
+```
+
+O [componente Astro](../../src/components/InteractiveChart.astro) entrega
+os controles HTML e a configuração inicial. O elemento personalizado
+mantém estado próprio para cada gráfico, liga os controles ao desenho,
+reprojeta coordenadas ao redimensionar e mostra o registro selecionado em
+HTML. O desenho não é a fonte dos dados: o controlador inspeciona as séries
+normalizadas, sem usar pixels para inferir valores medidos.
 
 ## Uso
 
@@ -54,6 +76,10 @@ const config: ChartConfig = {
 ---
 <InteractiveChart title="Registro da bancada" description="Potência e temperatura." {config} />
 ```
+
+Use `compact` na página editorial para agrupar os controles em “Zoom, séries e
+inspeção”. Use `type: "stem"` para um espectro discreto: cada bin é desenhado
+como um traço desde zero ou desde a `baseline` configurada (por exemplo, −100 dB).
 
 Para um eixo numérico, use `kind: "number"` tanto em `x` como no dataset,
 com a unidade desejada em `x.unit`. Uma instância pode usar várias fontes com
@@ -125,3 +151,23 @@ o elemento expõe `setConfig(config, preservarVista)`, `setVisibility(ids)` e
 a configuração de outra instância e não injete HTML por dados ou tooltips.
 
 Testes dos módulos puros: `node --test scripts/interactive-chart.test.mjs`.
+
+## CURVE LAB: demonstração e ensaio
+
+- [Demonstração](../../src/components/CurveSmoothingDemo.astro): dados
+  sintéticos determinísticos. A troca do intervalo refaz a grade, com
+  interpolação linear ou vizinho mais próximo; a janela recalcula a média
+  móvel. O [módulo de suavização](../../src/lib/interactive-chart/smoothing.ts)
+  gera as séries e marca a origem de cada ponto. Uma grade mais fina pode
+  ter mais pontos que a série de entrada.
+- [Ensaio histórico](../../src/pages/projetos/curve-lab.astro): CSVs locais
+  previamente tratados para publicação, com potência total, potência do
+  inversor e setpoint, em tempo decorrido. Os atalhos **Bruto**, **Suavizado**
+  e **Sobrepor** trocam a visibilidade; não recalculam os CSVs. A faixa
+  sombreada marca falta de amostras brutas, não potência zero.
+
+Ao adicionar uma instância, valide a unidade e o formato X, inspecione
+valores e lacunas com zoom e confira os controles em teclado e tela
+estreita. Se o gráfico não abrir, verifique a resposta da URL local,
+os cabeçalhos do arquivo e as unidades declaradas. Se uma escala log for
+recusada, confira se o eixo é numérico e todos os valores são positivos.

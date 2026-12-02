@@ -1,0 +1,35 @@
+---
+import { TAU } from "../lib/spectral/math";
+import { scopePoints } from "../lib/spectral/scopes";
+const expressions = [
+	{ label: "sen(θ)", color: "#35e8ff", f: (t: number) => Math.sin(t) },
+	{ label: "sen(3θ)", color: "#a78bfa", f: (t: number) => Math.sin(3 * t) },
+	{ label: "sen(θ) + sen(3θ)", color: "#cfff00", f: (t: number) => Math.sin(t) + Math.sin(3 * t) },
+];
+---
+
+<figure>
+	<div class="sum">
+		{expressions.map(({ label, color, f }) => <div>
+			<code>{label}</code>
+			<svg viewBox="0 0 212 108" role="img" aria-label={`Traço de ${label} em um período da fundamental`}>
+				<path d="M6 54H206 M106 4V104" />
+				<polyline transform="translate(6 4)" stroke={color} points={scopePoints(Array.from({ length: 181 }, (_, i) => f(TAU * i / 180)), 200, 100, 1.75)} />
+			</svg>
+		</div>)}
+	</div>
+	<figcaption>A mesma escala nos três traços. Onde os dois primeiros sobem juntos, o terceiro sobe mais; onde se opõem, um reduz o efeito do outro. Recriação do desenho <i>somas</i>.</figcaption>
+</figure>
+
+<style>
+	figure { margin: 22px 0; }
+	.sum { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+	.sum > div { background:var(--surface); border:1px solid var(--line); padding:8px; text-align:center; }
+	code, figcaption { font:.875rem/1.55 monospace; }
+	figcaption { color:var(--muted); margin-top:8px; }
+	svg { display:block; width:100%; max-width:320px; margin-inline:auto; }
+	path, polyline { fill:none; vector-effect:non-scaling-stroke; }
+	path { stroke:var(--line); }
+	polyline { stroke-width:1.6; }
+	@media (max-width: 520px) { .sum { grid-template-columns:1fr; } }
+</style>

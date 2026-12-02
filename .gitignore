@@ -2,6 +2,9 @@
 dist/
 exports/
 
+# Cópia local para aprovação; a página Astro é a versão do site.
+/public/previews/construcao-espectral.html
+
 # generated types
 .astro/
 

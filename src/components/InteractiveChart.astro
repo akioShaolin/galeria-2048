@@ -3,19 +3,21 @@ import type { ChartConfig } from "../lib/interactive-chart/data";
 
 interface Props {
 	title: string;
-	description: string;
-	config: ChartConfig;
+	description?: string;
+	config?: ChartConfig;
+	compact?: boolean;
 	presets?: { label: string; series: string[] }[];
 }
-const { title, description, config, presets = [] } = Astro.props;
-const json = JSON.stringify(config).replace(/</g, "\\u003c");
+const { title, description, config, compact = false, presets = [] } = Astro.props;
+const json = config ? JSON.stringify(config).replace(/</g, "\\u003c") : "";
+const Options = compact ? "details" : "div";
 ---
 
-<interactive-chart aria-label={title}>
+<interactive-chart aria-label={title} class:list={{ "chart-compact": compact }}>
 	<script type="application/json" data-config set:html={json}></script>
 	<header>
-		<h3>{title}</h3>
-		<p>{description}</p>
+		<h3 data-chart-title>{title}</h3>
+		{description && <p>{description}</p>}
 	</header>
 	<p data-error role="status" hidden></p>
 	<noscript><p>Ative o JavaScript para explorar os dados e selecionar pontos do gráfico.</p></noscript>
@@ -28,6 +30,8 @@ const json = JSON.stringify(config).replace(/</g, "\\u003c");
 		<canvas tabindex="0" aria-label={`${title}. Use as setas para navegar pelos pontos ou os controles após o gráfico.`}></canvas>
 		<div data-hover class="chart-tooltip" hidden aria-hidden="true"></div>
 	</div>
+	<Options class="chart-options">
+	{compact && <summary>Zoom, séries e inspeção</summary>}
 	<fieldset class="chart-legend">
 		<legend>Séries visíveis</legend>
 		<div data-legend></div>
@@ -72,6 +76,7 @@ const json = JSON.stringify(config).replace(/</g, "\\u003c");
 		<button type="button" data-clear>Limpar seleção</button>
 	</div>
 	<div class="chart-detail" data-detail aria-live="polite">Nenhum ponto selecionado.</div>
+	</Options>
 </interactive-chart>
 
 <script>
@@ -85,6 +90,9 @@ const json = JSON.stringify(config).replace(/</g, "\\u003c");
 	p { color: var(--muted); margin: 8px 0 16px; }
 	.chart-plot { position: relative; min-width: 0; border: 1px solid var(--line); background: var(--bg); }
 	canvas { display: block; width: 100%; height: clamp(270px, 44vw, 375px); touch-action: pan-y; }
+	.chart-compact canvas { height: clamp(225px, 32vw, 285px); }
+	.chart-compact .chart-plot { margin-top: 12px; }
+	.chart-compact .chart-options { margin-top: 10px; }
 	.chart-tooltip { position: absolute; z-index: 1; inset: 6px 6px auto auto; max-width: 86%; padding: 6px 9px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: .875rem/1.5 monospace; pointer-events: none; overflow-wrap: anywhere; }
 	.chart-legend { margin: 16px 0 0; border: 1px solid var(--line); padding: 8px 10px 10px; min-width: 0; }
 	.chart-legend :global([data-legend]) { display: flex; flex-wrap: wrap; gap: 7px 16px; }

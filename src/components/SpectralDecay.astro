@@ -1,0 +1,27 @@
+---
+import InteractiveChart from "./InteractiveChart.astro";
+import { decayCharts, decayRows } from "../data/spectral-illustrations";
+
+const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 2 });
+---
+
+<table>
+	<caption>Magnitude em relação à fundamental de cada onda</caption>
+	<thead><tr><th scope="col">Ordem <i>k</i></th><th scope="col">Quadrada · 1/k</th><th scope="col">Triangular · 1/k²</th></tr></thead>
+	<tbody>{decayRows.map(row => <tr><th scope="row">{row.k}</th><td>{percent.format(row.square)}</td><td>{percent.format(row.triangle)}</td></tr>)}</tbody>
+</table>
+<div class="compare">
+	<InteractiveChart title="As duas formas, com sete termos" description="Inclui a fundamental e as ímpares até a 13ª. Cada soma foi dividida pela amplitude da sua fundamental." config={decayCharts.waves} compact />
+	<InteractiveChart title="O peso das harmônicas" description="As duas fundamentais marcam 100%. Repare como os pontos da triangular caem mais depressa do que as hastes da quadrada." config={decayCharts.spectra} compact />
+</div>
+<noscript><p>Na tabela, a 13ª ainda tem 7,69% da fundamental na quadrada, mas apenas 0,59% na triangular.</p></noscript>
+
+<style>
+	caption { text-align: left; padding-bottom: 8px; }
+	table { width: 100%; border-collapse: collapse; margin: 18px 0 24px; text-align: left; color: var(--muted); font: .875rem/1.55 monospace; }
+	th, td { border: 1px solid var(--line); padding: 7px 10px; }
+	th { color: var(--text); background: var(--surface); }
+	.compare { display: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 22px 0; }
+	:global(html[data-spectral-js]) .compare { display: grid; }
+	@media (max-width: 740px) { .compare { grid-template-columns: minmax(0, 1fr); } }
+</style>

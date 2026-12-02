@@ -131,10 +131,22 @@ export function draw(
 			continue;
 		}
 		const width = Math.ceil(right - left);
-		const special = item.type === "band" || item.type === "whisker" || item.type === "scatter";
+		const special = item.type === "band" || item.type === "whisker" || item.type === "scatter" || item.type === "stem";
 		const groups = special ? runs(item.points, xView.domain, item.gap)
 			: lineBuckets(item.points, xView.domain, width, t => plot.x(t) - left, item.gap);
 		for (const group of groups) {
+			if (item.type === "stem") {
+				const view = yViews.get(item.axis)!;
+				const base = Math.max(view.domain[0], Math.min(view.domain[1], (item.baseline ?? 0) * unitFactor(item.unit, view.unit)));
+				const y0 = yMaps.get(item.axis)!.project(base);
+				ctx.beginPath();
+				for (const p of group) {
+					const x = plot.x(p.x);
+					ctx.moveTo(x, y0); ctx.lineTo(x, py(p.y!));
+				}
+				ctx.stroke();
+				continue;
+			}
 			if (item.type === "band") {
 				ctx.beginPath();
 				group.forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, plot.x(p.x), py(p.upper!)));

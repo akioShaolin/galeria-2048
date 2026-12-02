@@ -1,0 +1,23 @@
+---
+interface Props {
+	kind: "reconstruction" | "synthesizer" | "musical" | "industry" | "picture" | "sampling" | "leakage" | "neutral" | "beats";
+	title: string;
+	id?: string;
+}
+const { kind, title, id } = Astro.props;
+---
+
+<details {id} class="spectral-lab" data-lab={kind}>
+	<summary>{title}</summary>
+	<div class="lab-copy"><slot /></div>
+	<div data-lab-root></div>
+	<noscript><p>Os controles e os gráficos desta demonstração precisam de JavaScript. A explicação acima continua disponível.</p></noscript>
+</details>
+
+<style>
+	.spectral-lab { margin: 26px 0; padding: 0 clamp(14px, 2.8vw, 22px); border: 1px solid var(--line); background: var(--surface); }
+	summary { padding: 15px 0; color: var(--programacao); cursor: pointer; font: 700 clamp(.95rem, 1.6vw, 1.09rem)/1.45 Arial, sans-serif; }
+	.lab-copy { color: var(--muted); font: 1rem/1.65 Georgia, serif; }
+	.spectral-lab[open] { padding-bottom: 18px; }
+	[data-lab-root] { min-width: 0; }
+</style>

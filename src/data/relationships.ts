@@ -204,15 +204,6 @@ export const relationships: ContentRelationship[] = [
 		description: "O Solar View foi utilizado para conseguir ler e escrever registradores em Modbus/RS485",
 	},
 	{
-		id: "solarview-ubox__gateway-modbus",
-		source: "solarview-ubox",
-		target: "gateway-modbus",
-		kind: "parentesco",
-		subtype: "hardware_reaproveitado",
-		label: "HARDWARE REAPROVEITADO",
-		description: "Dois dataloggers SolarView uBox foram reaproveitados como as duas pontas do túnel RTU sobre TCP.",
-	},
-	{
 		id: "sniffer-rs485__modbus-reader-writer",
 		source: "sniffer-rs485",
 		target: "modbus-reader-writer",
@@ -255,7 +246,7 @@ export const relationships: ContentRelationship[] = [
 		kind: "parentesco",
 		subtype: "hardware_reaproveitado",
 		label: "HARDWARE E FUNCIONALIDADES REAPROVEITADAS",
-		description: "O Gateway Modbus nasceu a partir do Reader/Writer",
+		description: "Dois dataloggers SolarView uBox foram reaproveitados como as duas pontas do túnel RTU sobre TCP. O Gateway Modbus nasceu a partir do Reader/Writer",
 	},
 	{
 		id: "gateway-modbus__sniffer-rs485",
@@ -283,6 +274,33 @@ export const relationships: ContentRelationship[] = [
 		subtype: "funcionalidade_herdada",
 		label: "O CURVE LAB PASSOU A FAZER PARTE DO GRID EXPORT LAB",
 		description: "Os registros estatísticos foram integrados ao ESP8266",
+	},
+	{
+		id: "curve-lab__construcao-espectral",
+		source: "curve-lab",
+		target: "construcao-espectral",
+		kind: "paralelo",
+		subtype: "ferramentas_complementares",
+		label: "UTILIZADOS EM ANÁLISES",
+		description: "O Curve Lab e os algoritmos de fft foram utilizados juntos.",
+	},
+	{
+		id: "construcao-espectral__lumen",
+		source: "construcao-espectral",
+		target: "lumen",
+		kind: "parentesco",
+		subtype: "conhecimento_reaproveitado",
+		label: "LUMEN UTILIZA ALGORITMOS FFT",
+		description: "As séries de Fourier são diretamente relacionadas ao método utilizado no Lumen",
+	},
+	{
+		id: "gtr-01__lumen",
+		source: "gtr-01",
+		target: "lumen",
+		kind: "paralelo",
+		subtype: "ferramentas_complementares",
+		label: "LUMEN UTILIZADO PARA AFINAR A GUITARRA",
+		description: "Lumen é uma ferramenta muito útil para este contexto",
 	},
 ];
 
@@ -379,18 +397,22 @@ export function validateRelationships(relations = relationships): void {
 	}
 
 	const parentGraph = new Map<string, string[]>();
-	for (const relation of relations.filter(({ kind }) => kind === "parentesco")) {
-		parentGraph.set(relation.source, [...(parentGraph.get(relation.source) ?? []), relation.target]);
+	const ancestry = relations.filter(({ kind }) => kind === "parentesco");
+	for (const { source, target } of ancestry) {
+		if (!parentGraph.has(source)) parentGraph.set(source, []);
+		parentGraph.get(source)!.push(target);
 	}
 
 	const visited = new Set<string>();
 	const visiting = new Set<string>();
 	const stack: string[] = [];
+	let hasCycle = false;
 	const visit = (node: string): void => {
 		if (visiting.has(node)) {
 			const cycleStart = stack.indexOf(node);
 			const cycle = [...stack.slice(cycleStart), node].join(" -> ");
 			errors.push(`[monster-hub] Ciclo de parentesco detectado: ${cycle}.`);
+			hasCycle = true;
 			return;
 		}
 		if (visited.has(node)) return;
@@ -404,6 +426,26 @@ export function validateRelationships(relations = relationships): void {
 	};
 
 	for (const node of parentGraph.keys()) visit(node);
+
+	if (!hasCycle) {
+		for (const { id, source, target } of ancestry) {
+			// Search for a witness without using the direct edge (or a duplicate of it).
+			const previous = new Map<string, string | null>([[source, null]]);
+			const queue = [source];
+			for (const node of queue) {
+				if (node === target) break;
+				for (const child of parentGraph.get(node) ?? []) {
+					if ((node === source && child === target) || previous.has(child)) continue;
+					previous.set(child, node);
+					queue.push(child);
+				}
+			}
+			if (!previous.has(target)) continue;
+			const path = [target];
+			while (path.at(-1) !== source) path.push(previous.get(path.at(-1)!)!);
+			errors.push(`[monster-hub] Relação "${id}": parentesco redundante. ${source} → ${target} já está representado por ${path.reverse().join(" → ")}.`);
+		}
+	}
 
 	if (errors.length) throw new Error(errors.join("\n"));
 }

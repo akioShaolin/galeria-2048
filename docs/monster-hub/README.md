@@ -17,9 +17,13 @@ projects.ts + articles.ts + workshop.ts
                     ↓
               monsterHub.ts
                     ↓
-         nós + arestas do Cytoscape
+         nós + arestas publicados
                     ↓
-   MonsterHub.astro + /monster-hub/
+            monsterHubLayout.ts
+                    ↓
+        posições + rotas no build
+                    ↓
+    Cytoscape.js em MonsterHub.astro
 ```
 
 ### `src/data/archive.ts`
@@ -42,7 +46,9 @@ O adaptador `buildMonsterHubGraph()` combina o acervo publicado com as relaçõe
 
 ### `src/components/MonsterHub.astro`
 
-É a visão global. Astro gera a estrutura da página, os controles, o painel de detalhes e a alternativa textual acessível. O JavaScript inicializa o Cytoscape e controla zoom, layout, filtros, pesquisa e seleção.
+É a visão global. No build, o Astro gera as posições e os trajetos, os controles,
+o painel e a alternativa textual. No navegador, o JavaScript inicializa o
+Cytoscape com o layout `preset` e controla o viewport, filtros, busca e seleção.
 
 ### `src/pages/monster-hub.astro`
 
@@ -82,7 +88,11 @@ Uma aresta representa uma relação cadastrada em `relationships.ts`.
 
 O Astro calcula as posições em `src/data/monsterHubLayout.ts` e as entrega ao Cytoscape como layout `preset`. As relações de `parentesco` determinam a ordem obrigatória das colunas, da esquerda (ascendentes) para a direita (descendentes). Uma `influencia` pode orientar a posição nesse mesmo sentido se não criar um ciclo. `paralelo` não impõe uma direção nem muda o parentesco.
 
-Depois de atribuir as colunas, o cálculo ordena os blocos familiares e ajusta a altura dos nós. Uma aresta de parentesco entre colunas vizinhas é reta; quando atravessa várias colunas, passa por espaços reservados, sem atravessar caixas. Influências e paralelos usam curvas e podem cruzar outras linhas. O método reduz cruzamentos, sem garantir uma solução ótima em toda topologia.
+Depois de atribuir as colunas, o cálculo ordena os blocos familiares, ajusta
+a altura dos nós e testa alternativas para reduzir cruzamentos. Uma aresta
+de parentesco entre colunas vizinhas é reta; quando pula colunas, passa por
+espaços reservados, sem atravessar caixas. A busca não garante o melhor
+desenho possível para toda topologia.
 
 O cálculo é determinístico: IDs resolvem empates e os componentes desconectados são distribuídos em fileiras previsíveis. Filtros, seleção, zoom e redimensionamento não recalculam o layout. As caixas ficam fixas para preservar as passagens reservadas; arrastar move o mapa. Selecionar um nó destaca sua vizinhança e atualiza o painel lateral.
 
@@ -101,24 +111,11 @@ ascendente → descendente
 esquerda      direita
 ```
 
-Sempre que a topologia permitir:
-
-- o descendente deve ficar à direita do ascendente;
-- uma linha de parentesco não deve atravessar uma caixa de conteúdo;
-- linhas de parentesco não devem cruzar outras linhas de parentesco;
-- trajetos entre colunas podem utilizar segmentos intermediários para contornar nós;
-- a rota deve permanecer tão simples e direta quanto possível.
-
-Quando não for possível satisfazer todas as condições simultaneamente, a prioridade visual é:
-
-```text
-1. não atravessar entidades
-2. evitar cruzamento entre parentescos
-3. preservar a direção esquerda → direita
-4. reduzir comprimento e quantidade de desvios
-```
-
-Parentesco é a espinha dorsal visual do Monster Hub. Relações secundárias não devem forçar a genealogia principal a uma disposição pior.
+Um descendente precisa ficar à direita de cada ascendente, e uma linha de
+parentesco não pode atravessar outra caixa. A redução de cruzamentos entre
+parentescos vem depois dessas duas restrições. Arestas longas usam segmentos
+horizontais em faixas virtuais nas colunas intermediárias. As faixas não são
+nós do acervo.
 
 ### Influência
 
@@ -130,14 +127,12 @@ influenciador → influenciado
 
 Sempre que possível, o influenciador deve aparecer à esquerda do influenciado.
 
-Diferentemente do parentesco, linhas de influência podem:
-
-- usar curvas suaves;
-- atravessar outras linhas de influência;
-- atravessar linhas de paralelo;
-- contornar entidades por trajetos menos rígidos.
-
-Uma influência pode apontar para a esquerda quando a estrutura genealógica do grafo tornar isso necessário. Ela não deve deslocar ascendentes e descendentes apenas para preservar sua própria orientação.
+A influência mantém a mesma curva quadrática simples e tracejada. A ordem
+vertical pode mudar para evitar cruzamentos entre influências ou com a
+genealogia, sem mudar gerações nem piorar cruzamentos de parentesco. Uma
+influência pode apontar para a esquerda quando orientar a coluna no outro
+sentido criaria um ciclo. A busca não acrescenta desvios à curva; algumas
+sobreposições permanecem se não houver alternativa válida encontrada.
 
 ### Paralelo
 
@@ -153,11 +148,9 @@ Linhas de paralelo podem usar curvas, desvios e cruzamentos com outras relaçõe
 
 ### Ramificações
 
-Quando várias relações partirem de uma mesma região do grafo, seus trajetos podem compartilhar parcialmente um corredor visual antes de se separarem, desde que cada relação continue identificável.
-
-Esse comportamento é especialmente útil para reduzir poluição visual em grupos com muitos descendentes ou influências.
-
-Não fundir semanticamente arestas diferentes: o compartilhamento é apenas visual.
+Arestas de parentesco podem coincidir visualmente em parte do percurso.
+Não há fusão de arestas: cada ligação continua independente nos dados e no
+painel. Influências não recebem um novo corredor de roteamento.
 
 ### Posicionamento dos nós
 
@@ -184,19 +177,50 @@ Não centralize cada nó só para equilibrar a coluna. Os descendentes diretos d
 
 O ascendente deve ficar próximo da mediana vertical dos descendentes diretos. Com um único descendente, prefira a mesma linha horizontal; com vários, procure distribuir o bloco aproximadamente acima e abaixo do ascendente. Se A está acima de B, os descendentes exclusivos de A devem ficar, de preferência, acima dos de B. Essa ordem vale entre cada par de colunas, não apenas na primeira geração.
 
-Depois de fixar as colunas, avalie a ordem vertical nesta sequência:
-
-1. Reduzir cruzamentos entre relações de parentesco.
-2. Manter as linhas de parentesco fora das caixas. Os corredores reservados garantem isso no layout; não se aceita uma rota que corte uma caixa.
-3. Evitar inversões entre famílias e nós de outro ramo no meio dos irmãos.
-4. Aproximar ascendentes e descendentes na vertical.
-5. Reduzir o comprimento das ligações de parentesco.
-
-O algoritmo faz passagens de ordenação pela mediana da esquerda para a direita e no sentido inverso, comparando propostas com e sem blocos. Também tenta fechar lacunas deslocando um grupo e ajustando as colunas vizinhas em conjunto. Depois de escolhida a ordem, ajusta a posição vertical pelas medianas sem reduzir o espaçamento mínimo nem trocar os nós de lugar. IDs estáveis resolvem empates. Influência e paralelo se adaptam à ordem genealógica e não deslocam famílias para encurtar suas linhas.
+O layout de partida faz passagens pela mediana nos dois sentidos, compara
+ordens com e sem blocos e tenta fechar lacunas em coordenação com colunas
+vizinhas. Depois de ordenar as colunas, ajusta as posições pelas medianas
+sem reduzir o espaçamento mínimo. IDs estáveis resolvem empates.
 
 Não preencha uma lacuna se isso separar irmãos, cruzar um ramo ou criar uma diagonal longa. Relações que pulam colunas passam por corredores horizontais reservados nas colunas intermediárias, ligados por segmentos entre colunas. Trajetos de uma mesma família podem compartilhar parte de um corredor se as arestas ainda puderem ser distinguidas.
 
 O resultado deve deixar visível **quem gerou quem** antes mesmo da leitura dos rótulos. Uma coluna assimétrica é preferível a uma família espalhada.
+
+### Otimização iterativa de cruzamentos
+
+`monsterHubLayout.ts` usa o desenho de partida como melhor solução inicial.
+Em cada componente conectado, testa trocas adjacentes de nós, irmãos,
+blocos familiares e faixas virtuais na mesma coluna. Também combina algumas
+trocas em duas colunas vizinhas. Uma proposta não pode abrir novas lacunas
+no bloco de irmãos de pai único nem mudar as colunas.
+
+A busca rejeita propostas que invertam um parentesco ou façam suas linhas
+atravessarem caixas. Entre as restantes, compara, nesta ordem: cruzamentos
+entre parentescos, entre influências, entre os dois tipos, influências que
+atravessam caixas, lacunas familiares, deslocamento vertical em relação ao
+desenho inicial e comprimento dos trajetos. Linhas de paralelo não entram
+nessa avaliação.
+
+`monsterHubGeometry.ts` usa os segmentos de parentesco e amostra a curva
+da influência com seus pontos de controle e recorte na borda dos nós. A
+pontuação conta pares de arestas que se cruzam, não cada interseção do mesmo
+par. Toques, pontas compartilhadas e segmentos colineares não contam.
+A geometria tem tolerância numérica e ignora detalhes decorativos, como
+as setas.
+
+Cada melhoria substitui a melhor solução e reinicia a contagem de
+tentativas sem melhora. Por componente, a busca para com **96 tentativas
+consecutivas sem melhora**, **320 propostas avaliadas** no total, falta de
+alternativas ou ausência de cruzamentos e obstáculos. A ordem das propostas
+é estável, sem sorteio. Cada avaliação compara arestas aos pares, mas
+descarta pares e segmentos com caixas delimitadoras disjuntas. O custo
+fica no build, não em cada interação. `onDiagnostics` recebe contagens
+antes e depois, tentativas, melhorias e tempo total; `optimize: false`
+permite comparar com o desenho inicial.
+
+Alguns cruzamentos são inevitáveis sob essas restrições. Dois pais que
+compartilham os mesmos dois filhos em colunas vizinhas são um exemplo:
+trocar a ordem muda quais arestas se cruzam, não elimina o cruzamento.
 
 ### Determinismo
 
@@ -229,7 +253,13 @@ São as regras visuais aplicadas a nós e arestas. Parentesco, influência e par
 
 ### Events
 
-Eventos de clique ou toque selecionam nós e arestas, destacam a vizinhança e alimentam o painel de detalhes.
+Clique ou toque seleciona nós e arestas, destaca a vizinhança e atualiza o
+painel. Os filtros mantêm apenas as relações do tipo escolhido e os nós
+ligados a elas; reenquadram o que ficou visível, sem mudar posições.
+A busca por título, ID ou código volta ao conjunto completo e usa os
+controles HTML. O painel mantém
+links para as rotas públicas. A lista HTML de nós e relações permite
+explorar o conteúdo com teclado e sem depender do canvas.
 
 ### Viewport
 
@@ -356,14 +386,27 @@ A descrição deve esclarecer o que aconteceu sem inventar causalidade, datas ou
 `validateRelationships()` é executado durante a importação dos dados e, portanto, durante o build. Ele rejeita:
 
 - IDs de relação duplicados;
-- origem ou destino inexistente no acervo;
+- ID vazio, origem ou destino inexistente no acervo ou sem rota publicada;
 - autorrelações;
 - relações direcionais duplicadas;
 - paralelos simétricos duplicados;
 - parentesco e influência para o mesmo par direcionado;
-- ciclos de parentesco.
+- ciclos de parentesco;
+- parentescos diretos redundantes.
 
-As mensagens incluem o ID da relação ou o caminho do ciclo para facilitar o diagnóstico.
+### Parentesco direto e redundância transitiva
+
+O parentesco representa passos imediatos de derivação. Se `A → B` e
+`B → C` são parentescos, `A → C` já está representado por
+`A → B → C`. O mesmo vale para caminhos mais longos. Ter vários pais
+continua permitido quando nenhum desses vínculos é um atalho para outro.
+
+O validador procura, para cada aresta, um caminho alternativo composto
+somente por parentescos. Em caso de atalho, interrompe o build e inclui o
+ID e o percurso alternativo na mensagem. Não apaga arestas nem converte
+parentesco em influência. Se uma descrição registrar reaproveitamento
+direto com valor histórico próprio, consulte o autor antes de mudar o
+cadastro. Influência e paralelo não entram nesta regra.
 
 ## Conteúdo publicado e planejado
 
@@ -374,7 +417,7 @@ Se o repositório ganhar no futuro uma fonte canônica para itens planejados, o 
 ## Como testar
 
 ```bash
-node --test scripts/test-monster-hub-layout.mjs
+node --test scripts/test-monster-hub-layout.mjs scripts/test-monster-hub-relationships.mjs
 npm run dev
 npm run build
 ```
@@ -397,6 +440,11 @@ Verificações manuais:
 14. entrar e sair da tela cheia com uma seleção e um filtro ativos; conferir zoom, centro, busca e retorno de foco;
 15. em tela estreita, abrir e fechar os detalhes sem perder a seleção e conferir se os controles continuam alcançáveis;
 16. confirmar que não há erros no console nem validações quebradas.
+
+Para investigar uma regressão, compare as contagens e o número de propostas
+com `onDiagnostics`. Se o desenho mudou, primeiro diferencie aumento de
+cruzamentos (layout) de mudanças no recorte ou na escala (viewport). Um
+erro de parentesco redundante é corrigido no cadastro, não no layout.
 
 ## Evolução futura
 

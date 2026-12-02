@@ -1,0 +1,428 @@
+---
+import { existsSync } from "node:fs";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import SiteHeader from "../../components/SiteHeader.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
+import Tag from "../../components/Tag.astro";
+import EditorialImage from "../../components/EditorialImage.astro";
+import ImageLightbox from "../../components/ImageLightbox.astro";
+import InteractiveChart from "../../components/InteractiveChart.astro";
+import NeutralCurrentDemo from "../../components/NeutralCurrentDemo.astro";
+import SpectralDecay from "../../components/SpectralDecay.astro";
+import SpectralDock from "../../components/SpectralDock.astro";
+import SpectralLab from "../../components/SpectralLab.astro";
+import SpectralRecord from "../../components/SpectralRecord.astro";
+import SpectralRectifier from "../../components/SpectralRectifier.astro";
+import SpectralSum from "../../components/SpectralSum.astro";
+import { symmetryChart } from "../../data/spectral-illustrations";
+import { articles } from "../../data/articles";
+import { getProject } from "../../data/projects";
+import { nightCurrent, spectralRecords } from "../../data/spectral-charts";
+import { logoStages } from "../../lib/spectral/epicycles";
+
+const article = articles.find(({id}) => id === "construcao-espectral");
+if (!article) throw new Error("Artigo Construção Espectral não cadastrado.");
+const lumen = getProject("lumen");
+const curve = getProject("curve-lab");
+const fourierRepo = "https://github.com/akioShaolin/fourier-toolkit";
+const media = "/images/artigos/construcao-espectral";
+const recordsAvailable = Object.values(spectralRecords).every(({ datasets }) =>
+	Object.values(datasets ?? {}).every(dataset => "url" in dataset && existsSync(`public${dataset.url}`)));
+const pickupAlt = "Dois traços verdes no visor de um osciloscópio analógico Hung Chang 3502; o superior tem ondulações mais finas";
+const currentAvailable = existsSync("public/downloads/construcao-espectral/corrente-ia-noite.csv");
+const pickupCaption = "A mesma corda, dois captadores do mesmo baixo ligados em canais separados do Hung Chang 3502. As formas de onda são diferentes, embora se repitam em ritmos parecidos.";
+const advanceLabel = "Saiba mais — Adicionar harmônicas";
+const periods = [
+	["45 minutos", "370,37 µHz", "Possíveis ciclos do compressor"],
+	["8 horas", "34,72 µHz", "Turnos de trabalho"],
+	["12 horas", "23,15 µHz", "Rotinas operacionais ou harmônica do ciclo diário"],
+	["24 horas", "11,57 µHz", "Expediente, iluminação e geração solar"],
+	["7 dias", "1,65 µHz", "Diferença entre dias úteis e fins de semana"],
+	["30 dias", "0,386 µHz", "Possíveis ciclos operacionais mensais"],
+];
+---
+
+<BaseLayout title={`${article.title} | Galeria -2048`} description={article.description} image={article.image} type="article" keywords={article.keywords}>
+	<SiteHeader accent="var(--matematica-aplicada)" />
+	<script is:inline>document.documentElement.setAttribute("data-spectral-js", "");</script>
+	<main class="container spectral-article" data-spectral-article>
+		<template data-spectral-chart-template><InteractiveChart title="Gráfico da demonstração" compact /></template>
+		<header class="hero">
+			<div class="hero-copy">
+				<p class="signal">[ {article.label} ]</p>
+				<h1>{article.title}</h1>
+				<p class="subtitle">{article.description}</p>
+				<div class="tags">{article.areas.map(({label,tone}) => <Tag {label} {tone} />)}</div>
+			</div>
+			<div class="cover">
+				<EditorialImage src={article.image} alt={pickupAlt} caption={pickupCaption} fit="contain" eager />
+			</div>
+		</header>
+
+		<section id="fundamental" class="chapter" data-stage="0" data-shown aria-labelledby="fundamental-titulo">
+			<p class="signal">{logoStages[0].label}</p>
+			<div class="prose">
+				<h2 tabindex="-1" id="fundamental-titulo">O que voltava a ligar de madrugada?</h2>
+				<p>Tudo começou com um gráfico de potência. Eu tinha instalado um medidor numa empresa e acompanhava os registros para entender como o consumo e a geração solar mudavam ao longo do dia. A curva dava pistas do ritmo da empresa: a atividade subia, depois baixava, e em certas horas sobrava energia solar para a rede.</p>
+				<p>Eu queria entender o perfil de consumo da instalação para decidir como programar um sistema híbrido de geração solar e baterias. Olhando a curva, eu conseguia supor quando começava o expediente, quando o pessoal saía para almoçar, quando voltava e quando ia embora. Também dava para suspeitar de quando a iluminação ligava, de quando a geração solar ganhava força e, naquela época de calor, de quando entrava o ar-condicionado. Eram pistas, não certezas.</p>
+				<p>O que me prendeu à análise, porém, foi um detalhe da madrugada. Quando quase tudo sossegava, um pico estreito aparecia, sumia e voltava. De olho, parecia durar um ou dois minutos e reaparecer a cada 40 ou 50 minutos. Era impressão minha ou havia mesmo um ritmo ali?</p>
+				<p>Essa pergunta me levou a pedir um pequeno script em Python. Eu só queria encontrar uma periodicidade. Acabei seguindo a mesma ideia por outros lugares: do osciloscópio e dos captadores do baixo até a maneira como representamos uma imagem. Mas, para começar, vale voltar àquele gráfico.</p>
+				<h3>O que o medidor estava vendo</h3>
+				<p>Nessa instalação, usei um DTSU666 e um <a href="/projetos/modbus-gateway/">Gateway Modbus</a> para acompanhar as medições à distância. O DTSU666 registrava a <strong>potência ativa líquida no ponto de conexão</strong>. Nestes registros, valores positivos acompanham a importação; negativos, a exportação. Com geração fotovoltaica e sem outras fontes ou armazenamento, o saldo é consumo local menos geração. Por isso, um trecho negativo não quer dizer que a empresa parou de consumir. Só quer dizer que, naquele ponto, sobrou geração para a rede.</p>
+				<p>O arquivo do dia útil cobre pouco mais de 24 horas, do começo de uma noite até o começo da seguinte. O do fim de semana cobre quase 63 horas, do fim do expediente de sexta ao início do expediente de segunda. Os dois gráficos usam a mesma escala relativa e começam no zero do seu próprio registro. Não são dois dias alinhados pelo relógio.</p>
+				{recordsAvailable && <p>Nos gráficos interativos, a linha mostra a média de cada intervalo e a faixa mostra o mínimo e o máximo. Abra <strong>Zoom, séries e inspeção</strong> para aproximar um trecho ou ler os valores. O zoom amplia os intervalos disponíveis.</p>}
+				<div class="record-pair">
+					<SpectralRecord title="Dia útil" config={recordsAvailable ? spectralRecords.weekday : undefined} src={`${media}/potencia-dia-util.webp`} alt="Potência líquida do dia útil, com importação predominante e variações ao longo de cerca de 24 horas" description="Origem: 64.723 registros, 60.257 instantes distintos, intervalo mediano de 1 s. Gráfico interativo em blocos de 1 min." caption="Dia útil · 64.723 registros, 60.257 instantes distintos. Intervalo mediano: 1 s." />
+					<SpectralRecord title="Fim de semana" config={recordsAvailable ? spectralRecords.weekend : undefined} src={`${media}/potencia-fim-de-semana.webp`} alt="Potência líquida do fim de semana, com trechos negativos e duração de quase 63 horas" description="Origem: 3.765 registros, intervalo mediano de 60 s. Gráfico interativo em blocos de 2 min." caption="Fim de semana · 3.765 registros. Intervalo mediano: 60 s." />
+				</div>
+				<h3>A repetição aparece melhor no silêncio</h3>
+				<p>Sem sol e com menos atividade, dava para ver as subidas curtas separadas da carga de base. Pensei num compressor: se a pressão cai com o sistema ocioso, ele pode voltar a ligar para recompor a reserva. Um dia, na hora do almoço, eu estava na empresa e vi o compressor ligar. Quem estaria usando o ar comprimido naquela hora? Não vi ninguém usando. Só ouvi o som de ar vazando em algum ponto da tubulação.</p>
+				<p>Foi uma boa pista, mas refrigeração, bombas e outros equipamentos também entram e saem em ciclos. Para fechar a hipótese, eu precisaria cruzar as partidas com pressão, estado do equipamento ou uma medição no circuito.</p>
+				<SpectralRecord title="Trecho noturno · dia útil" config={recordsAvailable ? spectralRecords.night : undefined} src={`${media}/potencia-noite.webp`} alt="Trecho noturno do dia útil, com picos curtos sobre a carga de base no gráfico de potência" description="Seis horas, em blocos de 10 s no gráfico interativo. O tempo começa no início do recorte e a potência mantém a escala dos gráficos anteriores." caption="Seis horas de um trecho noturno do dia útil. A origem foi deslocada para o começo do recorte e a escala de potência é a mesma dos gráficos anteriores." />
+				<p>Na leitura original, eu via uma subida de cerca de 8 kW sobre a carga de base. A plaqueta do motor do compressor apontava 3,7 kW de potência nominal no eixo. Se eu supusesse um rendimento de 70%, isso daria cerca de 5,3 kW de entrada em regime nominal, não um teto para o pico. Já o <a href="https://static.weg.net/medias/downloadcenter/h32/hc5/WEG-motores-eletricos-guia-de-especificacao-50032749-brochure-portuguese-web.pdf#page=40" target="_blank" rel="noopener noreferrer">regime S3</a> descreve ciclos de funcionamento e repouso: <code>70% ED</code> é a fração do ciclo sob carga nesse regime nominal. A inscrição não informa o rendimento nem o consumo real do compressor na instalação.</p>
+				<EditorialImage src={`${media}/compressor-plaqueta.webp`} alt="Plaqueta do motor WEG do compressor, com potência nominal de 3,7 kW, tensões de 220/380 V e correntes nominais de 14,7/8,52 A" caption="Plaqueta do motor do compressor investigado: 3,7 kW e 14,7 A nominais em 220 V." fit="contain" />
+				<p>Decidi olhar a corrente. Para 220 V, a plaqueta indica 14,7 A nominais. Na minha leitura, uma das correntes de fase variou cerca de 24 A. Só que o medidor enxerga a instalação inteira, não o motor isolado. Não dá para cravar a origem do pico com isso, mas já dá para ver até onde a comparação dos gráficos leva.</p>
+				<SpectralRecord title="Corrente da fase A (Ia) · mesmo trecho noturno" config={currentAvailable ? nightCurrent : undefined} src={`${media}/corrente-ia-noite.svg`} alt="Corrente relativa da fase A ao longo das mesmas seis horas do gráfico de potência" description="Mesma origem e blocos de 10 s que o gráfico de potência. Ia tem sua própria escala relativa; compare os instantes dos picos, não a altura entre os dois gráficos." caption="Corrente relativa da fase A no mesmo recorte noturno do gráfico de potência." />
+				<p>Para conferir se o intervalo que eu via de olho aparecia no registro inteiro, usei o script para rodar uma FFT. No gráfico do tempo, eu podia perguntar <em>quando</em> o pico aparecia. No espectro, podia procurar <em>o que se repetia</em>. A resposta não dá nome à máquina; ela aponta ritmos que vale confrontar com o registro original. O código está na pasta <a href={`${fourierRepo}/tree/main/fft-csv`} target="_blank" rel="noopener noreferrer">FFT-CSV, no GitHub</a>.</p>
+				<h3>Uma faixa de 40 a 50 minutos</h3>
+				<p>Nos espectros guardados, o bin de maior amplitude dentro dessa faixa ficou perto de <strong>44 minutos</strong> no dia útil e de <strong>45 minutos</strong> no fim de semana. Os bins são as frequências testadas pela transformada. Os vizinhos podem responder à mesma repetição: a duração limitada do registro, a janela e a variação entre partidas espalham amplitude. As distâncias entre bins históricos são compatíveis com passo de 60 segundos.</p>
+				<div class="record-pair">
+					<SpectralRecord title="Espectro · dia útil" config={recordsAvailable ? spectralRecords.weekdaySpectrum : undefined} src={`${media}/espectro-dia-util.webp`} alt="Espectros histórico e recalculado do dia útil, com a faixa de 40 a 50 minutos destacada entre 333 e 417 micro-hertz" description="Recálculo com grade de 5 s, 17.435 pontos. A faixa sombreada corresponde a períodos de 40 a 50 min." caption="Dia útil · recalculado com grade de 5 s, 17.435 pontos. Laranja: exportação histórica; ciano: recálculo." />
+					<SpectralRecord title="Espectro · fim de semana" config={recordsAvailable ? spectralRecords.weekendSpectrum : undefined} src={`${media}/espectro-fim-de-semana.webp`} alt="Espectros histórico e recalculado do fim de semana, com a faixa de 40 a 50 minutos destacada" description="Recálculo com grade de 60 s, 3.768 pontos. A faixa sombreada corresponde a períodos de 40 a 50 min." caption="Fim de semana · recalculado com grade de 60 s, 3.768 pontos. A escala de amplitude é relativa; observe os rótulos de cada gráfico." />
+				</div>
+				<p>Para refazer a análise, agrupei os instantes repetidos pela média, usei média por intervalo e interpolei trechos limitados pelas lacunas de até 60 s no dia útil e 180 s no fim de semana. Removi a média e apliquei janela Hann periódica, sem preencher a FFT com zeros. Os bins mais fortes da faixa permaneceram perto de 44 e 45 minutos. Isso não torna os dois métodos equivalentes. O gráfico mostra <strong>amplitude unilateral</strong>. A componente de 0 Hz (DC) não aparece nessa vista.</p>
+				<p>A largura de um pico não é sua recorrência. Com uma amostra por minuto, uma partida de 90 segundos pode render só uma ou duas leituras — e um intervalo ainda mais grosso pode perder o evento. O dia útil, com resolução mais alta, serve melhor para observar a forma desses pulsos.</p>
+				<p>Para experimentar com outro registro, o GitHub reúne o <a href={`${fourierRepo}/blob/main/fft-csv/fft_csv.py`} target="_blank" rel="noopener noreferrer">script Python</a> e as <a href={`${fourierRepo}/blob/main/fft-csv/README.md`} target="_blank" rel="noopener noreferrer">instruções de uso com um exemplo sintético</a>.</p>
+
+				<SpectralLab kind="industry" title="Experimente: uma carga que volta a cada 45 minutos">
+					<p>Simulação, não medição. Compare a carga ativa durante 90 s com o tempo de espera entre as partidas. Aumente o intervalo de amostragem e veja o que muda no traço e no espectro.</p>
+				</SpectralLab>
+
+				<h3>Que frequência corresponde a uma rotina?</h3>
+				<p>É só inverter o período em segundos: <code>f = 1/T</code>. Estes são valores de referência, não componentes detectadas:</p>
+				<table>
+					<thead><tr><th scope="col">Periodicidade</th><th scope="col">Frequência</th><th scope="col">Possível interpretação</th></tr></thead>
+					<tbody>{periods.map(([period,f,meaning])=><tr><th scope="row">{period}</th><td>{f}</td><td>{meaning}</td></tr>)}</tbody>
+				</table>
+				<p>Oito horas e doze horas também são a terceira e a segunda harmônicas, respectivamente, de um ciclo de 24 horas. Não precisam ser duas rotinas distintas. Trinta dias é só uma aproximação de um mês, e poucos dias de registro não bastam para afirmar ciclos semanais ou mensais. Quero voltar a essa pergunta com uma série mais longa do MMW03.</p>
+				<div class="next"><button type="button" data-advance="1" aria-controls="harmonica-3" aria-expanded="false">{advanceLabel}</button></div>
+			</div>
+		</section>
+
+		<section id="harmonica-3" class="chapter" data-stage="1" aria-labelledby="sinais-titulo">
+			<p class="signal">{logoStages[1].label}</p>
+			<div class="prose">
+				<h2 tabindex="-1" id="sinais-titulo">A matemática dos sinais.</h2>
+				<p>Uma senoide tem um ritmo, um tamanho e um ponto de partida: frequência, amplitude e fase. O período é o tempo de uma volta; um deslocamento contínuo só muda a altura em torno da qual a onda oscila. Se eu somo uma senoide a outra com três vezes a frequência, juntei a fundamental e a terceira harmônica. Na hora da soma, uma pode levantar o trecho em que a outra cai. Colocar a quinta e a sétima vai dando forma ao resultado.</p>
+				<SpectralSum />
+				<p>Uma frequência só é harmônica se for um múltiplo inteiro da fundamental. E a fundamental de um sinal periódico não precisa ser seu maior pico, nem aparecer como uma linha isolada no espectro. Uma soma linear combina componentes; ela não inventa frequências de intermodulação. Essas podem surgir quando há não linearidade ou modulação.</p>
+				<p>Fourier trabalhou com a propagação do calor; uma <a href="https://www.3blue1brown.com/lessons/fourier-series/" target="_blank" rel="noopener noreferrer">aula visual do 3Blue1Brown</a> liga esse problema à ideia de decompor formas. A <strong>série de Fourier</strong> descreve funções periódicas. A transformada contínua também é aplicável a sinais adequados não periódicos, incluindo sinais de energia finita. A <strong>DFT</strong> trabalha com uma sequência finita de amostras e frequências discretas; é como perguntar quanto cada rotação contribui para explicar aquele trecho. Na extensão periódica da DFT, o fim do trecho volta ao começo.</p>
+				<p>A <strong>FFT</strong> é uma família de algoritmos para calcular a DFT, não outra transformada. Há rotinas que aceitam comprimentos que não são potências de dois. Na volta, reconstruir exige magnitude <em>e</em> fase: um gráfico só de amplitudes não determina uma única forma no tempo. Veja a <a href="https://numpy.org/doc/stable/reference/routines.fft.html" target="_blank" rel="noopener noreferrer">referência de DFT do NumPy</a> e o <a href="https://www.cs.jhu.edu/~misha/ReadingSeminar/Papers/Cooley65.pdf" target="_blank" rel="noopener noreferrer">artigo de Cooley e Tukey</a>.</p>
+				<SpectralLab id="laboratorio-reconstrucao" kind="reconstruction" title="Experimente: reconstruir quatro ondas e suas variações">
+					<p>Escolha uma forma-alvo e compare a curva original com a soma de harmônicas. Mude o número de termos e repare em quais detalhes aparecem primeiro.</p>
+				</SpectralLab>
+				<p>Se preferir, você pode brincar um pouco no <a href="https://www.desmos.com/calculator" rel="noopener noreferrer">Desmos</a>.</p>
+				<div class="next"><button type="button" data-advance="2" aria-controls="harmonica-5" aria-expanded="false">{advanceLabel}</button></div>
+			</div>
+		</section>
+
+		<section id="harmonica-5" class="chapter" data-stage="2" aria-labelledby="geometria-titulo">
+			<p class="signal">{logoStages[2].label}</p>
+			<div class="prose">
+				<h2 tabindex="-1" id="geometria-titulo">A geometria das ondas.</h2>
+				<p>Depois de um tempo olhando para um osciloscópio, a gente começa a imaginar o que pode haver por trás de uma curva — isso é intuição. Pense em desenhar dois traços com senoides: na quadrada, o sinal precisa sair de um patamar e aparecer no outro de uma vez. As senoides mais rápidas ainda têm bastante peso nesse salto. Na triangular, o traço muda de direção no canto, mas não salta de altura. As componentes mais rápidas já podem entrar com amplitudes bem mais baixas.</p>
+				<p>O <code>k</code> é a ordem da harmônica: <code>k = 1</code> é a fundamental, <code>k = 3</code> é a terceira, <code>k = 5</code> é a quinta. Na quadrada ideal, as magnitudes das ímpares caem como <code>1/k</code>; na triangular ideal, como <code>1/k²</code>. A quinta, por exemplo, tem um quinto do peso da fundamental na quadrada, mas só um vinte e cinco avos na triangular. Essa queda mais rápida é típica de sinais contínuos com cantos, em comparação com sinais que dão saltos, quando cada trecho é suficientemente suave.</p>
+				<SpectralDecay />
+				<p>A tabela mostra magnitudes, nunca o sinal do coeficiente. Na triangular, os termos ímpares alternam sinal na origem escolhida: inverter um termo equivale a deslocar sua fase em 180°. Amplitude diz quanto cada senoide pesa; fase diz onde ela sobe ou desce. As duas ajudam a definir a forma. Se quiser variar a quantidade de termos, volte ao <a href="#laboratorio-reconstrucao">laboratório de reconstrução</a> e alterne entre as duas ondas.</p>
+				<p>Não é a aparência arredondada que determina a paridade. Quando a segunda metade do período é o negativo da primeira, as ordens pares e o DC somem. Em relação à origem escolhida, uma função ímpar usa só senos; uma função par usa só cossenos, além de um possível termo constante. Sem essas simetrias, os dois tipos podem aparecer. O dente de serra tem um salto e, nessa convenção, inclui ordens pares e ímpares. O pulso retangular unipolar tem nível médio proporcional à ocupação; seu envelope tem zeros que dependem da largura do pulso.</p>
+				<p>Retificar meia onda introduz componente contínua. Retificar a onda completa também reduz pela metade o período: ordens pares relativas ao seno original já não são necessariamente pares quando contadas a partir da nova fundamental. Um seno com recorte finito é contínuo: muda a inclinação abruptamente, mas não dá o salto da quadrada ideal.</p>
+				<p>Com <code>sen(θ) + a·sen(3θ)</code> o topo pode se alargar; inverter a fase da terceira em 180° pode afiar a crista sem mexer nas amplitudes espectrais. Aqui <code>a ≈ 1/9</code> achata a curvatura no pico. Um topo plano em um equipamento real não prova que só há terceira harmônica.</p>
+				<h3>O que muda quando entra uma par?</h3>
+				<p>Imagine dobrar o desenho no meio do período e virar o segundo trecho de cabeça para baixo. Se usei só a fundamental e a terceira, os dois trechos ainda coincidem: depois de meio período, ambas trocaram de sinal. A segunda harmônica, por outro lado, já deu uma volta inteira nesse mesmo intervalo. Ela entra com o <em>mesmo</em> sinal nas duas metades. Na soma, pode achatar um topo e aprofundar o outro, mesmo com a média ainda em zero.</p>
+				<table>
+					<thead><tr><th scope="col">Componente</th><th scope="col">Avanço em meio período</th><th scope="col">O que acontece</th></tr></thead>
+					<tbody><tr><th scope="row">3ª (ímpar)</th><td>1 volta e meia</td><td>Inverte o sinal, como a fundamental.</td></tr><tr><th scope="row">2ª (par)</th><td>1 volta</td><td>Repete o sinal: as metades deixam de ser opostas.</td></tr></tbody>
+				</table>
+				<div class="comparison"><InteractiveChart title="Mesma fundamental, duas maneiras de deformar a onda" description="A 2ª e a 3ª têm a mesma amplitude (0,35). Na curva com a 2ª, a fase é de 90° para deixar visível a diferença entre o topo e o vale." config={symmetryChart} compact /></div>
+				<p>Perto do salto da quadrada, a soma finita passa do nível de referência: é o efeito de Gibbs. Mais termos estreitam a região de oscilação, mas o excesso tende a cerca de 8,95% do tamanho do salto. No salto ideal, a série converge para o ponto médio.</p>
+				<SpectralLab kind="synthesizer" title="Experimente: construir a onda com amplitude e fase">
+					<p>Arraste as barras ou digite as amplitudes e fases nos campos numéricos. Comece com seno puro, coloque a segunda em 0,35 e mude sua fase. Compare a forma, o espectro e a distorção harmônica total (THD). A fase não entra no cálculo dessa razão.</p>
+				</SpectralLab>
+				<div class="next"><button type="button" data-advance="3" aria-controls="harmonica-7" aria-expanded="false">{advanceLabel}</button></div>
+			</div>
+		</section>
+
+		<section id="harmonica-7" class="chapter" data-stage="3" aria-labelledby="musica-titulo">
+			<p class="signal">{logoStages[3].label}</p>
+			<div class="prose">
+				<h2 tabindex="-1" id="musica-titulo">A matemática da música.</h2>
+				<p>Liguei dois captadores de um contrabaixo aos canais do Hung Chang 3502 e toquei a mesma corda. Olhando o visor, o traço de cima tem mais ondulações pequenas; no ouvido, percebi mais agudos. O de baixo me soou mais encorpado. E se você olhar a onda, ela também parece "encorpada". Os períodos parecem próximos, mas as formas não são as mesmas. A foto e o vídeo registram a comparação, não um espectro calibrado dos captadores.</p>
+				<div class="pickup-pair">
+					<EditorialImage src={article.image} alt={pickupAlt} caption={pickupCaption} fit="contain" />
+					<figure class="pickup-video">
+						<video controls playsinline preload="none" width="474" height="540" poster={`${media}/dois-captadores-poster.webp`} aria-label="Gravação do teste dos captadores do contrabaixo no osciloscópio">
+							<source src={`${media}/dois-captadores.mp4`} type="video/mp4" />
+						</video>
+						<figcaption>Registro do teste com som original. É um único vídeo.</figcaption>
+					</figure>
+				</div>
+				<p>Na corda ideal presa nas extremidades, o modo de ordem <code>k</code> tem forma espacial <code>sen(kπx/L)</code>. Um captador idealizado em um ponto quase não percebe um modo se estiver perto de um nó. Um captador magnético de verdade tem largura, circuito e sensibilidade ao movimento da corda; ele não mede só o deslocamento em um ponto. Perto da ponte costuma haver mais brilho relativo, e mais longe dela pode haver mais corpo.</p>
+				<h3>Gordo, brilhante, definido</h3>
+				<p>Eu uso <em>gordo</em> ou <em>encorpado</em> para um som com corpo nos graves e médios baixos — e <em>magro</em> quando isso falta. <em>Brilhante</em> sugere mais presença de agudos; <em>abafado</em>, o contrário. <em>Aveludado</em> ou <em>quente</em> podem sugerir agudos suaves, sem que falte corpo. <em>Estridente</em> já fala de um incômodo que depende do volume e de quem ouve. <em>Metálico</em> pode vir de ressonâncias agudas e parciais inarmônicas; <em>estalado</em>, de um ataque breve e marcado. E <em>definido</em> é quando separo as notas e os ataques no meio do restante — o brilho pode ajudar, mas não garante isso.</p>
+				<p><strong>O vocabulário dos músicos não é uma norma técnica.</strong> No mesmo baixo, trocar de captador ou de jeito de tocar já muda o que ouço. O gênero, o amplificador, a equalização, o ambiente e a experiência de cada pessoa também pesam. Os perfis abaixo ligam essas palavras a coisas que dá para ver e ouvir; não são definições universais. Se você chama algum desses timbres por outro nome, discorda de uma associação ou tem um exemplo, <a href="/contribuicoes/">me conte</a>.</p>
+				<p>Dois sons de mesma nota podem distribuir energia de forma diferente e ter ataques e decaimentos diferentes. O centroide espectral é uma forma de resumir onde se concentra o espectro: nesta demonstração, é a média das frequências ponderada pelas magnitudes. É útil para comparar a mesma altura, mas não existe uma escala universal de “aveludado” em hertz. O espectrograma acrescenta tempo à comparação: calcula espectros em janelas sucessivas. Uma janela maior dá mais detalhe em frequência e menos precisão sobre o momento do ataque.</p>
+				<p>Parcial é qualquer componente; harmônica é a que cai em um múltiplo inteiro. O primeiro sobretom fica acima da fundamental, mas não precisa ser a segunda harmônica. Uma mistura de 600, 800 e 1.000 Hz pode sugerir uma altura de 200 Hz, embora não tenha uma linha em 200 Hz. E a quinta justa ideal, <code>3/2</code>, não coincide exatamente com sete semitons do temperamento igual, <code>2^(7/12)</code>. A oitava, <code>2/1</code>, coincide.</p>
+				<SpectralLab kind="musical" title="Experimente e ouça: o que muda no timbre?">
+					<p>Todas as formas e sons deste painel são sintéticos. Compare os perfis na mesma altura, mude a fase ou deixe a primeira nota se estender por cima da segunda. O botão de som toca uma nota com o ataque e o decaimento escolhidos; os envelopes mostram a sobreposição de duas notas.</p>
+				</SpectralLab>
+				{lumen?.path && <p>No <a href={lumen.path}>Lúmen, o afinador cromático da Galeria</a>, a mesma distinção aparece na prática: estimar a altura de uma nota e desenhar as parciais do som são duas perguntas diferentes.</p>}
+				<div class="next"><button type="button" data-advance="4" aria-controls="harmonica-9" aria-expanded="false">{advanceLabel}</button></div>
+			</div>
+		</section>
+
+		<section id="harmonica-9" class="chapter" data-stage="4" aria-labelledby="neutro-titulo">
+			<p class="signal">{logoStages[4].label}</p>
+			<div class="prose">
+				<h2 tabindex="-1" id="neutro-titulo">Como o neutro pode levar mais corrente que cada fase?</h2>
+				<p>Certa vez, discordaram de mim quando eu disse que nem sempre dá para reduzir a seção do condutor neutro, mesmo num sistema trifásico equilibrado. A imagem que me vinha à cabeça era a de um cabo de guerra de três pontas: três forças iguais, separadas por 120°, se anulam. E com três correntes senoidais equilibradas, é isso mesmo que acontece. Mas e se as correntes não forem senoidais? Como na vida nem tudo são flores, eu fui investigar.</p>
+				<NeutralCurrentDemo />
+				<p>No início, as três curvas de cima são senoides defasadas de 120° e a linha de baixo fica em zero. As fundamentais continuam com 10 A RMS por fase enquanto a terceira harmônica cresce de 0 a 6 A RMS. A terceira vê três vezes o ângulo entre fases, ou 360°: as três contribuições chegam juntas. Por isso o traço no neutro oscila a <strong>180 Hz</strong>, não a 60 Hz. O desenho mostra a soma instantânea, <code>iN = iA + iB + iC</code>; os números são valores eficazes.</p>
+				<h3>De onde vêm os pulsos?</h3>
+				<p>Se eu ligo um resistor ideal a uma tensão senoidal, a corrente acompanha a tensão em cada instante: subiu a tensão, subiu a corrente na mesma proporção. O espectro dessa corrente só tem a fundamental de 60 Hz. Agora imagine a mesma rede alimentando uma ponte de diodos, um capacitor de filtro e uma carga em paralelo com ele. Entre as recargas, é o capacitor que sustenta a carga.</p>
+				<p>A ponte volta a conduzir quando o módulo da tensão de entrada supera a tensão guardada no capacitor, mais a queda nos dois diodos que conduzem. Num filtro capacitivo típico, isso pode acontecer só perto dos picos. Visto da rede, a fonte puxa um pulso positivo num semiciclo e um negativo no seguinte. A <a href="https://www.ti.com/document-viewer/lit/html/SLUAAO8" target="_blank" rel="noopener noreferrer">Texas Instruments mostra essa diferença</a> ao apresentar a correção do fator de potência.</p>
+				<SpectralRectifier />
+				<p>Não confunda os dois lados: a tensão retificada e a ondulação sobre o capacitor, no lado CC, repetem-se duas vezes por ciclo — <strong>120 Hz</strong> numa rede de 60 Hz. A corrente no lado CA troca de sinal a cada semiciclo. Se os pulsos forem simétricos, o espectro pode ter a fundamental e ordens ímpares como a terceira (180 Hz), a quinta (300 Hz) e a sétima (420 Hz). As magnitudes dependem do capacitor, da carga, da impedância da rede e do intervalo de condução. É um comportamento possível em fontes de computador, drivers de LED e outras fontes eletrônicas; com correção ativa do fator de potência (PFC), o circuito pode puxar uma corrente mais próxima da senoide e reduzir as harmônicas.</p>
+				<h3>Três cargas iguais, um neutro em comum</h3>
+				<p>Imagine agora três fontes monofásicas iguais: uma entre A e N, outra entre B e N, outra entre C e N. Cada uma puxa seus pulsos conforme a tensão da própria fase. Ao separar os pulsos em harmônicas, voltamos à animação: as fundamentais se cancelam e as terceiras se somam no neutro. No mesmo modelo, isso vale para qualquer ordem divisível por três, inclusive as pares se estiverem presentes. Por isso equilíbrio entre as cargas não garante neutro sem corrente. Já com cargas desequilibradas, até a fundamental pode sobrar no neutro.</p>
+				<p>Isso é diferente de uma <strong>ponte trifásica de seis pulsos</strong> equilibrada e sem neutro. No caso ideal, as ordens características da corrente de linha são <code>6m ± 1</code>, como a quinta e a sétima; não é o exemplo de três fontes monofásicas somando corrente no neutro. Para comparar, veja o <a href="https://digitalcommons.du.edu/etd/528/" target="_blank" rel="noopener noreferrer">estudo de retificadores de seis pulsos da Universidade de Denver</a>.</p>
+				<p>A corrente distorcida pode deformar a tensão ao atravessar a impedância da rede, mas isso não torna as duas formas iguais. E essas harmônicas estão na corrente instantânea. O medidor do primeiro capítulo registrava uma grandeza diferente: uma amostra por segundo de potência ativa não recupera essas ondas de 60, 180 ou 300 Hz.</p>
+				<p>Na animação, cada fase termina com <code>√(10² + 6²)</code>, ou <strong>11,66 A RMS</strong>. As três terceiras já chegam alinhadas ao neutro, onde somam <code>3 × 6</code>: <strong>18 A RMS</strong>.</p>
+				<p>Os valores eficazes (RMS) de frequências diferentes entram pela raiz da soma dos quadrados. Em uma fase com 100 A RMS no total, se 40 A são da terceira, a fundamental fica em <strong>91,65 A</strong>. A terceira de cada fase soma no neutro: <strong>120 A RMS</strong>. Se, em vez disso, os 100 A fossem só da fundamental, cada fase chegaria a 107,70 A RMS. A conta muda conforme o denominador.</p>
+				<p>No exemplo com fundamental e terceira, o neutro ultrapassa a fase quando a terceira passa de um terço do RMS total, ou de aproximadamente 35,36% da fundamental. São dois modos de expressar a mesma condição física, não limites de norma. A <strong>THD de corrente</strong> divide a raiz da soma dos quadrados das harmônicas acima da primeira pela fundamental; ela não usa a corrente total no denominador nem inclui DC.</p>
+				<SpectralLab kind="neutral" title="Experimente: somar as três fases no neutro">
+					<p>Compare fundamental pura, terceira pura e a combinação. A primeira e a quinta se cancelam no modelo equilibrado; a terceira e a nona se acumulam. O gráfico mostra corrente instantânea; o resumo mostra RMS.</p>
+				</SpectralLab>
+				<p>Isso importa na prática porque certas harmônicas se somam no neutro, aumentando a corrente eficaz e o aquecimento. Além disso, em frequências mais altas, a resistência do condutor em corrente alternada pode aumentar. Aqui o termo é resistência porque ela é a parte da impedância que dissipa energia na forma de calor; a impedância inclui também a reatância.</p>
+				<p>O neutro pode precisar de seção igual ou maior que a das fases, conforme a corrente e as condições de instalação. O painel não dimensiona cabos. Para um projeto real, consulte a <a href="https://www.abntcatalogo.com.br/gep.aspx?Q=bWl2M29BSEtyWlcxTmRIcllkNTNLMndnM3ZrdnFCSFhGWk9DTjJZYTE4MD0%3D" target="_blank" rel="noopener noreferrer">ABNT NBR 5410 no catálogo da ABNT</a> e os requisitos aplicáveis à instalação.</p>
+				<div class="next"><button type="button" data-advance="5" aria-controls="harmonica-11" aria-expanded="false">{advanceLabel}</button></div>
+			</div>
+		</section>
+
+		<section id="harmonica-11" class="chapter" data-stage="5" aria-labelledby="imagem-titulo">
+			<p class="signal">{logoStages[5].label}</p>
+			<div class="prose">
+				<h2 tabindex="-1" id="imagem-titulo">Uma frequência não precisa de relógio.</h2>
+				<p>Até aqui, a pergunta era o que se repetia <em>no tempo</em>. Agora pense numa foto: se você passar o dedo da esquerda para a direita, pode atravessar uma sombra que muda devagar, cruzar várias listras ou esbarrar numa borda. Também é possível separar essas variações, mesmo sem ligar o cronômetro.</p>
+				<p>Numa imagem, uma frequência espacial diz quantas vezes um padrão se repete ao percorrer os pixels. Um fundo que escurece aos poucos varia devagar; listras apertadas, texturas e bordas mudam mais rápido. Uma FFT em duas dimensões separa contribuições horizontais e verticais. Se eu retiro parte delas e faço a inversa, posso ver o que aquela parte ajudava a desenhar.</p>
+				<SpectralLab kind="picture" title="Experimente: filtrar frequências dentro de uma imagem">
+					<p>Use o passa-baixas para arredondar bordas, ou o passa-altas para ver onde a imagem varia rápido. O espectro usa intensidade logarítmica só para facilitar a leitura. Um corte brusco também pode criar ondulações perto das bordas.</p>
+				</SpectralLab>
+				<p>Essa mudança de ponto de vista ajuda a guardar fotos e músicas em menos espaço. No <a href="https://www.itu.int/rec/T-REC-T.81" target="_blank" rel="noopener noreferrer">JPEG</a>, o método usual usa uma transformada discreta de cosseno (DCT) em blocos da imagem. A família <a href="https://www.iis.fraunhofer.de/content/dam/iis/de/doc/ame/wp/FraunhoferIIS_Technical-Paper_AAC-ELD-family.pdf" target="_blank" rel="noopener noreferrer">AAC</a> usa uma transformada modificada de cosseno (MDCT) em trechos sobrepostos de áudio. São parentes da transformada de Fourier, não a mesma FFT usada no painel. A transformação organiza o que já existe; a quantização é que guarda certos detalhes com menos precisão para economizar espaço. O painel só ilustra a ideia: não comprime nenhum arquivo.</p>
+				<div class="next"><button type="button" data-advance="6" aria-controls="harmonica-13" aria-expanded="false">{advanceLabel}</button></div>
+			</div>
+		</section>
+
+		<section id="harmonica-13" class="chapter" data-stage="6" aria-labelledby="limites-titulo">
+			<p class="signal">{logoStages[6].label}</p>
+			<div class="prose">
+				<h2 tabindex="-1" id="limites-titulo">Os limites da análise digital.</h2>
+				<p>Demorei a fazer a ligação, até pensar em afinar um instrumento de cordas. Toco a nota da quinta casa da corda mais grave e, junto, a corda seguinte solta, quando as duas servem de referência uma para a outra. Com a afinação quase certa, ouço o som ir e voltar, como se alguém estivesse girando um botão de volume. À medida que aproximo as notas, essa pulsação desacelera. Quando chegam ao uníssono, ela some.</p>
+				<p>São os <strong>batimentos</strong>. As duas notas continuam vibrando depressa, mas uma vai ganhando terreno sobre a outra. Quando as cristas coincidem, o som se reforça; quando uma crista encontra um vale, ele enfraquece. Com 110 Hz e 112 Hz, o reforço volta duas vezes por segundo. Com 110 Hz e 110,1 Hz, só volta a cada dez segundos. O ouvido percebe o sobe e desce do som, não uma nota grave de 2 Hz.</p>
+				<SpectralLab kind="beats" title="Experimente: das duas notas aos ciclos de 40 e 50 minutos">
+					<p>Comece com 110 Hz e 112 Hz. Veja as duas ondas de perto e acompanhe o envelope da soma no gráfico mais longo. Iguale as frequências e compare com o que você ouve. Depois selecione <strong>Ciclos de 40 e 50 minutos</strong> para testar a mesma ideia na escala da investigação, sem áudio.</p>
+				</SpectralLab>
+				<p>Dá para enxergar o envelope escrevendo a soma de duas senoides de mesma amplitude e fase inicial como um produto:</p>
+				<p><code>x(t) = sen(2πf₁t) + sen(2πf₂t) = 2 cos(2π[(f₁−f₂)/2]t) · sen(2π[(f₁+f₂)/2]t)</code></p>
+				<p>O cosseno lento, com sinal, oscila à metade da diferença. Mas tanto o máximo positivo como o negativo produzem um máximo de <em>amplitude</em>: um sinal negativo só inverte a onda rápida. O envelope que o ouvido acompanha é o módulo desse fator. Por isso a taxa de batimento é <code>|f₁−f₂|</code> e, enquanto houver diferença, seu período é <code>1/|f₁−f₂|</code>.</p>
+				<p>A conta tem a mesma forma da modulação de amplitude em dupla faixa lateral com portadora suprimida. A frequência média ocupa o lugar da portadora na fórmula, mas não vira uma linha no espectro ideal do par. Também não tinha um circuito modulando nada: eram dois sons independentes somados linearmente. O <a href="https://openstax.org/books/university-physics-volume-1/pages/17-6-beats" target="_blank" rel="noopener noreferrer">capítulo da OpenStax sobre batimentos</a> mostra essa relação.</p>
+				<p>Na escala da madrugada, imagine duas componentes de mesma amplitude <code>A</code> com períodos de 40 e 50 minutos. Se ambas começam no topo, a soma fica <code>x(t) = 2A cos[π(f₁ − f₂)t] · cos[π(f₁ + f₂)t]</code>. O primeiro cosseno dá o fator lento; o segundo, a oscilação rápida. Pela conta <code>T<sub>b</sub> = 1/|f₁ − f₂| = T₁T₂/|T₁ − T₂|</code>, o módulo do envelope volta ao máximo a cada <strong>200 minutos (3 h 20 min)</strong>.</p>
+				<p>O espectro ideal unilateral tem só as linhas de 416,67 e 333,33 µHz. A diferença, 83,33 µHz, aparece no envelope, não como um terceiro pico na soma. Uma operação não linear, como retificar ou detectar o envelope, pode produzir uma componente nessa frequência.</p>
+				<h3>Do que muda no som ao que some entre os pontos</h3>
+				<p>Foi afinando que essa ligação me ocorreu, mas são efeitos diferentes. O batimento já existe na soma contínua que chega ao ouvido. Na amostragem, em vez de acompanhar a curva inteira, eu guardo só um ponto a cada <code>Δt</code>. Dois sinais diferentes podem atravessar exatamente os mesmos pontos. Aí o ritmo que parece aparecer no registro pode ser outro: é a <strong>aliasagem</strong>.</p>
+				<p>Experimente um cosseno de 70 Hz, de fase inicial zero, e registre 100 pontos por segundo. Nos instantes registrados, ele coincide com um cosseno de 30 Hz, também de fase zero. Para dobrar a frequência até a faixa observável, use <code>f<sub>alias</sub> = |f − arred(f/f<sub>s</sub>) · f<sub>s</sub>|</code>, em que <code>f<sub>s</sub></code> é a taxa de amostragem. A fórmula dá 30 Hz nesse exemplo; não diz que qualquer par de senoides com essas frequências conserva a fase. Na dobra, até o sinal de uma senoide pode inverter.</p>
+				<SpectralLab kind="sampling" title="Experimente: quanto um sinal parece mudar com a amostragem?">
+					<p>Os marcadores tocam a curva original e a curva aparente no mesmo lugar. Mudar o número de amostras por segundo pode mudar o alias, sem alterar o sinal original.</p>
+				</SpectralLab>
+				<p>Metade da taxa de amostragem é a frequência de Nyquist. Para reconstruir sem ambiguidade um sinal limitado em banda, no modelo ideal de amostragem uniforme, sua maior frequência precisa ficar <strong>abaixo</strong> dessa metade: <code>f<sub>s</sub> &gt; 2f<sub>máx</sub></code>. Exatamente no limite, uma senoide pode virar uma sequência de zeros dependendo da fase. Na prática, o filtro anti-aliasagem vem <em>antes</em> da amostragem e precisa de margem para atenuar o que não deve dobrar para dentro da faixa. A <a href="https://ocw.mit.edu/courses/res-6-007-signals-and-systems-spring-2011/resources/lecture-16-sampling/" target="_blank" rel="noopener noreferrer">aula de amostragem do MIT</a> tem uma demonstração desse efeito.</p>
+				<h3>O que cabe numa janela?</h3>
+				<p>Se eu escuto só um pedacinho, talvez corte o som antes de ouvir o primeiro sobe e desce. Para distinguir tons próximos num espectro, observar por mais tempo costuma ajudar. Com <code>N</code> amostras uniformes espaçadas por <code>Δt</code>, a duração nominal da DFT é <code>N·Δt</code>; o intervalo entre a primeira e a última amostra é <code>(N−1)·Δt</code>. A grade da DFT sem preenchimento tem passo <code>1/(N·Δt)</code>. Essa distância entre bins não garante que eu consiga separar dois tons: também contam a largura dos picos, a diferença de amplitude, o ruído e o método.</p>
+				<p>A DFT trata o trecho como um período que volta ao começo. Quando o corte não encaixa com o ritmo do tom, sua contribuição se espalha por bins vizinhos: é o <strong>vazamento espectral</strong>. Comparada à janela retangular, a Hann reduz os lóbulos laterais em muitas situações, mas alarga o lóbulo principal. Isso ajuda a enxergar alguns sinais fracos longe de um pico forte, sem eliminar o vazamento nem garantir que dois picos muito próximos apareçam separados. O <a href="https://www.cs.cmu.edu/afs/cs/user/bhiksha/WWW/courses/dsp/spring2013/WWW/schedule/readings/windows_comparison2_harris.pdf" target="_blank" rel="noopener noreferrer">estudo de Fredric J. Harris sobre janelas</a> detalha esse compromisso.</p>
+				<p>Preencher com zeros (<em>zero-padding</em>) é outra coisa. Com <code>N<sub>FFT</sub></code> pontos, a grade desenhada passa a ter passo <code>1/(N<sub>FFT</sub>·Δt)</code>, mas a observação continua com as mesmas <code>N</code> amostras. É como marcar mais divisões na régua sem ganhar tempo de escuta. No painel, a amplitude unilateral é normalizada pelo ganho da janela, sem tratar os zeros como novas observações.</p>
+				<SpectralLab kind="leakage" title="Experimente: vazamento, janelas e preenchimento com zeros">
+					<p>Alterne entre o tom no centro de um bin e um tom ligeiramente fora. Mude primeiro o preenchimento e depois a duração observada: só um deles acrescenta observação.</p>
+				</SpectralLab>
+				<p>Remover a média ajuda a separar o DC, mas remover uma tendência pode apagar algo que eu queria medir. Num arquivo irregular, enfileirar os pontos restantes depois de descartar vazios não transforma o registro em amostragem uniforme. No {curve?.path ? <a href={curve.path}>{curve.title}</a> : curve?.title ?? "CURVE LAB"} eu procurava uma curva mais fácil de ler; aqui, uma suavização pode apagar justamente os pulsos que me interessam.</p>
+				<p>Volto ao compressor. Se a carga liga por 90 segundos a cada 2.700 s, ela fica ativa em cerca de 3,33% do tempo. No trem retangular ideal, as linhas ficam espaçadas por 370,37 µHz; o primeiro zero do envelope <em>sinc</em> fica perto de 11,11 mHz. A fundamental é a maior linha fora do DC nesse modelo, mas as primeiras harmônicas têm amplitudes próximas.</p>
+				<p>No <a href="#fundamental">registro da investigação</a>, os eventos pareciam pulsos, não senoides. Pense em partidas separadas por 43, 47, 41 e 45 minutos: mesmo uma única carga já pode espalhar amplitude pelos bins vizinhos. Operação intermitente, pulsos estreitos com suas harmônicas, outros ritmos próximos e um registro curto também podem dificultar a leitura. O exemplo dos batimentos mostra o que dois ritmos próximos conseguem fazer; não diz quantas máquinas ligaram, nem explica sozinho por que não apareceu um pico dominante na faixa.</p>
+				<p>Uma amostra por minuto mal descreve uma partida de 90 segundos: eu preciso de intervalos menores para ver o pulso. Para investigar uma recorrência semanal ou mensal, preciso de outra coisa: uma gravação longa o suficiente para atravessar vários desses ciclos. É essa segunda pergunta que quero retomar com o MMW03.</p>
+				<div class="next"><button type="button" data-advance="7" aria-controls="epilogo" aria-expanded="false">{advanceLabel}</button></div>
+			</div>
+		</section>
+
+		<section id="epilogo" class="chapter" data-stage="7" aria-labelledby="epilogo-titulo">
+			<p class="signal">{logoStages[7].label}</p>
+			<div class="prose">
+				<h2 tabindex="-1" id="epilogo-titulo">E aqueles desenhos feitos com séries de Fourier?</h2>
+				<p>Aquele desenho lá embaixo era o <strong>−2048</strong> da Galeria. Começou com cinco curvas. A cada capítulo, o rodapé deu mais peso a novas componentes da série de Fourier complexa. Aos poucos entraram os vazados e os contornos duplos, cada um como uma curva à parte. Só aqui o desenho aparece com todos os detalhes.</p>
+				<p>O truque foi representar cada traço como <code>z(t) = x(t) + i·y(t)</code>, em que <code>t</code> é a fração percorrida do contorno, não tempo em segundos. Cada coeficiente dá um raio e um ângulo de partida; ordens positivas e negativas giram em sentidos opostos. A ordem zero só posiciona o traço. No último desenho entram as ordens de −120 a +120: são 241 posições de coeficiente por contorno, contando o zero, e até 240 vetores giratórios se os coeficientes não forem nulos. Não são 120 círculos nem só as ordens ímpares da onda quadrada. Tem número complexo no meio, e eu já estudei matemática demais por hoje.</p>
+				<p>Se quiser experimentar com outro desenho, a pasta <a href={`${fourierRepo}/tree/main/svg-to-fourier`} target="_blank" rel="noopener noreferrer">SVG-to-Fourier</a> traz o <a href={`${fourierRepo}/blob/main/svg-to-fourier/svg-to-fourier.py`} target="_blank" rel="noopener noreferrer">script Python</a> e as <a href={`${fourierRepo}/blob/main/svg-to-fourier/README.md`} target="_blank" rel="noopener noreferrer">instruções para gerar equações e animar os círculos</a>. Esse script percorre os traços em sequência; no rodapé, cada contorno foi reconstruído separadamente.</p>
+				<p><a class="video-reference" href="https://www.youtube.com/shorts/P1WrDC9J-4w" target="_blank" rel="noopener noreferrer"><strong>O mapa do Brasil desenhado só com 150 círculos girando (Série de Fourier) #shorts</strong> · Ciência em Movimento ↗</a></p>
+				<h3>Referências para continuar</h3>
+				<h4>Fundamentos e leituras acadêmicas</h4>
+				<ul class="source-list">
+					<li>Cooley, J. W.; Tukey, J. W. (1965). <a href="https://www.cs.jhu.edu/~misha/ReadingSeminar/Papers/Cooley65.pdf" target="_blank" rel="noopener noreferrer">An Algorithm for the Machine Calculation of Complex Fourier Series</a>. <em>Mathematics of Computation</em>, 19(90), 297–301.</li>
+					<li>Harris, F. J. (1978). <a href="https://www.cs.cmu.edu/afs/cs/user/bhiksha/WWW/courses/dsp/spring2013/WWW/schedule/readings/windows_comparison2_harris.pdf" target="_blank" rel="noopener noreferrer">On the Use of Windows for Harmonic Analysis with the Discrete Fourier Transform</a>. <em>Proceedings of the IEEE</em>, 66(1), 51–83.</li>
+					<li><a href="https://ocw.mit.edu/courses/res-6-dtsp-discrete-time-signal-processing/" target="_blank" rel="noopener noreferrer">Oppenheim e Schafer · Discrete-Time Signal Processing, 3ª edição</a> e <a href="https://openstax.org/books/university-physics-volume-1/pages/17-6-beats" target="_blank" rel="noopener noreferrer">OpenStax · batimentos</a>.</li>
+					<li><a href="https://digitalcommons.du.edu/etd/528/" target="_blank" rel="noopener noreferrer">Pyakuryal · harmônicas em retificadores de seis pulsos</a>.</li>
+				</ul>
+				<h4>Documentação técnica e normas</h4>
+				<ul class="source-list">
+					<li><a href={fourierRepo} target="_blank" rel="noopener noreferrer">Fourier Toolkit · repositório das duas ferramentas Python</a>.</li>
+					<li><a href="https://numpy.org/doc/stable/reference/routines.fft.html" target="_blank" rel="noopener noreferrer">NumPy · definições e convenções da DFT</a> e <a href="https://github.com/mathandy/svgpathtools" target="_blank" rel="noopener noreferrer">svgpathtools · geometria de caminhos SVG</a>.</li>
+					<li><a href="https://www.ti.com/document-viewer/lit/html/SLUAAO8" target="_blank" rel="noopener noreferrer">Texas Instruments · retificação e correção do fator de potência</a>; <a href="https://www.abntcatalogo.com.br/gep.aspx?Q=bWl2M29BSEtyWlcxTmRIcllkNTNLMndnM3ZrdnFCSFhGWk9DTjJZYTE4MD0%3D" target="_blank" rel="noopener noreferrer">ABNT NBR 5410 · instalações de baixa tensão</a>; <a href="https://standards.ieee.org/ieee/519/10677/" target="_blank" rel="noopener noreferrer">IEEE 519-2022 · distorção harmônica no ponto de acoplamento comum</a>.</li>
+					<li><a href="https://www.itu.int/rec/T-REC-T.81" target="_blank" rel="noopener noreferrer">ITU-T T.81 · JPEG</a> e <a href="https://www.iis.fraunhofer.de/content/dam/iis/de/doc/ame/wp/FraunhoferIIS_Technical-Paper_AAC-ELD-family.pdf" target="_blank" rel="noopener noreferrer">Fraunhofer IIS · família AAC-ELD</a>.</li>
+				</ul>
+				<h4>Material audiovisual</h4>
+				<nav aria-label="Referências em vídeo" class="references">
+					<a href="https://www.3blue1brown.com/lessons/fourier-transforms/" target="_blank" rel="noopener noreferrer">3Blue1Brown · Introdução visual à transformada ↗</a>
+					<a href="https://www.3blue1brown.com/lessons/fourier-series/" target="_blank" rel="noopener noreferrer">3Blue1Brown · Desenhar com círculos ↗</a>
+					<a href="https://ocw.mit.edu/courses/res-6-007-signals-and-systems-spring-2011/resources/lecture-16-sampling/" target="_blank" rel="noopener noreferrer">MIT OpenCourseWare · Amostragem ↗</a>
+					<a href="https://www.youtube.com/watch?v=nmgFG7PUHfo" target="_blank" rel="noopener noreferrer">Veritasium · The Most Underrated Algorithm ↗</a>
+					<a href="https://www.youtube.com/watch?v=1m0hqj92ff4" target="_blank" rel="noopener noreferrer">Ciência Todo Dia · O Algoritmo que Mudou o Mundo ↗</a>
+				</nav>
+				<p class="closing"><strong>Por enquanto, vamos truncar a série por aqui.</strong></p>
+			</div>
+		</section>
+
+		<SpectralDock />
+	</main>
+	<ImageLightbox />
+	<SiteFooter rightText="CONSTRUÇÃO ESPECTRAL" />
+</BaseLayout>
+
+<script>
+	import { readingDock } from "../../lib/spectral/reading-dock";
+
+	const element = document.querySelector<HTMLElement>("[data-spectral-article]");
+	if (element) {
+		const article = element;
+		const stages = [...article.querySelectorAll<HTMLElement>("[data-stage]")];
+		const drawDock = readingDock(article.querySelector<HTMLElement>("[data-spectral-dock]")!);
+		const reset = article.querySelector<HTMLButtonElement>("[data-reset-progress]")!;
+		let state = 0;
+		let labs: typeof import("../../lib/spectral/labs") | undefined;
+		let loading: Promise<unknown> | undefined;
+
+		const update = () => {
+			stages.forEach((stage, i) => {
+				stage.hidden = i > state;
+				stage.toggleAttribute("data-shown", i <= state);
+			});
+			article.querySelectorAll<HTMLButtonElement>("[data-advance]").forEach(btn => {
+				const open = Number(btn.dataset.advance) <= state;
+				btn.setAttribute("aria-expanded", String(open));
+				btn.hidden = open;
+			});
+			reset.hidden = state === 0;
+			drawDock(state);
+		};
+		article.querySelectorAll<HTMLButtonElement>("[data-advance]").forEach(btn => {
+			btn.addEventListener("click",()=>{
+				const next = Number(btn.dataset.advance);
+				if(next !== state + 1) return;
+				state = next;
+				update();
+				stages[next].querySelector<HTMLElement>("h2")?.focus();
+			});
+		});
+		reset.addEventListener("click",()=>{
+			state = 0;
+			labs?.stopLabAudio();
+			article.querySelectorAll("video").forEach(video=>video.pause());
+			article.querySelectorAll<HTMLDetailsElement>("[data-lab]").forEach(detail=>detail.open=false);
+			article.querySelector("[data-neutral-demo]")?.dispatchEvent(new Event("spectral:reset"));
+			update();
+			stages[0].querySelector<HTMLElement>("h2")?.focus();
+		});
+		article.addEventListener("toggle",event=>{
+			const detail=event.target;
+			if(!(detail instanceof HTMLDetailsElement) || !detail.open || !detail.matches("[data-lab]") || loading) return;
+			loading=import("../../lib/spectral/labs").then(module=>{labs=module;labs.bindLabs(article);})
+				.catch(()=>{loading=undefined;const note=detail.querySelector("[data-lab-root]");if(note)note.textContent="Não foi possível abrir a demonstração. Feche e tente novamente.";});
+		},true);
+		article.querySelectorAll("video").forEach(v=>v.addEventListener("play",()=>labs?.stopLabAudio()));
+		update();
+	}
+</script>
+
+<style>
+	.spectral-article { font-family: Arial, Helvetica, sans-serif; padding-bottom: 80px; }
+	.hero { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); align-items: center; gap: clamp(24px, 5vw, 65px); padding: clamp(54px, 8vw, 105px) 0; }
+	.hero-copy { container-type: inline-size; }
+	.signal { margin: 0; color: var(--matematica-aplicada); font: .875rem/1.55 monospace; letter-spacing: .06em; }
+	h1 { margin: 20px 0 24px; font: 800 clamp(2rem, 6.7vw, 7.4rem)/.9 Arial,sans-serif; font-size: clamp(2rem, 13.5cqi, 7.4rem); letter-spacing: -.075em; text-transform: uppercase; overflow-wrap: anywhere; }
+	.subtitle { max-width: 44ch; margin: 0; color: var(--muted); font: clamp(1.13rem,2.1vw,1.55rem)/1.55 Georgia,serif; }
+	.tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 27px; }
+	.cover :global(figure) { margin: 0; }
+	.cover :global(.editorial-image__trigger img), .pickup-pair :global(.editorial-image__trigger img) { height: auto; aspect-ratio: 720 / 675; }
+	.chapter { display: grid; grid-template-columns: minmax(130px,180px) minmax(0,850px); gap: clamp(20px, 4.8vw, 62px); padding: clamp(50px,7vw,93px) 0; border-top: 1px solid var(--line); }
+	:global(html[data-spectral-js]) [data-stage]:not([data-shown]), [hidden] { display: none!important; }
+	.next { display: none; }
+	:global(html[data-spectral-js]) .next { display:flex; flex-wrap:wrap; gap: 12px 20px; align-items:center; margin-top: 30px; }
+	h2 { margin: 0 0 24px; max-width: 18ch; font: 760 clamp(2.16rem, 5.15vw, 4.4rem)/.97 Arial,sans-serif; letter-spacing: -.055em; }
+	h2:focus { outline: none; }
+	h3 { margin: 32px 0 14px; font-size: 1.28rem; }
+	.prose { min-width: 0; }
+	.prose p { max-width: 760px; margin: 0 0 20px; color: var(--muted); font: 1.125rem/1.75 Georgia,serif; }
+	.prose p.closing { margin: 34px 0 0; }
+	.prose :global(strong), code { color: var(--text); }
+	code { overflow-wrap: anywhere; }
+	a { color: var(--programacao); text-decoration: underline; text-underline-offset: 4px; }
+	.next button { padding: 10px 14px; min-height: 44px; border: 1px solid var(--programacao); color: var(--programacao); background: var(--surface); cursor: pointer; font: .9rem/1.5 monospace; }
+	.spectral-article :is(a,button,summary,input,select):focus-visible { outline: 2px solid var(--matematica-aplicada); outline-offset: 3px; }
+	.record-pair, .pickup-pair { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap:18px; margin: 26px 0; }
+	.record-pair { align-items: start; }
+	.record-pair > :global(.record) { margin: 0; }
+	.pickup-pair :global(figure) { margin: 0; }
+	.pickup-video video { display:block; width:100%; height:auto; aspect-ratio:474/540; border:1px solid var(--line); background:var(--surface); }
+	.pickup-video figcaption { margin-top: 10px; color:var(--muted); font:.875rem/1.55 monospace; }
+	table { width:100%; border-collapse:collapse; margin:22px 0; text-align:left; color:var(--muted); font:.875rem/1.55 monospace; }
+	th,td { border:1px solid var(--line); padding:8px 11px; overflow-wrap:anywhere; }
+	th { color:var(--text); background:var(--surface); }
+	.references { display:flex; flex-wrap:wrap; gap: 12px 22px; font:.875rem/1.5 monospace; }
+	.video-reference { display: inline-block; padding: 10px 12px; border: 1px solid var(--line); background: var(--surface); }
+	.source-list { color: var(--muted); font: 1rem/1.65 Georgia,serif; padding-left: 22px; }
+	.source-list li + li { margin-top: 9px; }
+	.comparison { display: none; margin: 22px 0; }
+	:global(html[data-spectral-js]) .comparison { display: block; }
+	.spectral-article :global(.spectral-controls) { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:10px 16px; }
+	.spectral-article :global(.spectral-controls label) { display:block; color:var(--muted); font:.875rem/1.55 Arial,sans-serif; }
+	.spectral-article :global(.spectral-controls select), .spectral-article :global(.spectral-actions button) { padding:8px; min-height:40px; color:var(--text); border:1px solid var(--line); background:var(--bg); font:inherit; }
+	.spectral-article :global(.spectral-controls select), .spectral-article :global(.spectral-controls input) { display:block; width:100%; margin:5px 0; accent-color:var(--programacao); }
+	.spectral-article :global(.spectral-controls output) { color:var(--programacao); font:.875rem/1.5 monospace; }
+	.spectral-article :global(.spectral-direct) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(5ch, 4.35rem); align-items: end; gap: 7px; }
+	.spectral-article :global(.spectral-controls > [hidden]), .spectral-article :global(.spectral-actions > [hidden]), .spectral-article :global(.spectral-audio-status[hidden]) { display: none; }
+	.spectral-article :global(.spectral-direct input[type="number"]) { width: 100%; min-width: 0; min-height: 40px; padding: 4px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: .875rem monospace; }
+	.spectral-article :global(.spectral-context) { color: var(--muted); font: 1rem/1.6 Georgia,serif; }
+	.spectral-article :global(.spectral-controls label:has(input:disabled) output) { color:var(--muted); }
+	.spectral-article :global(.spectral-actions) { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+	.spectral-article :global(.spectral-actions button) { cursor:pointer; }
+	.spectral-article :global(.spectral-output p),.spectral-article :global(.spectral-audio-status) { font:.875rem/1.6 monospace; margin:15px 0; }
+	.spectral-article :global(.spectral-output interactive-chart) { margin: 14px 0 20px; }
+	.spectral-article :global(.spectral-pixels) { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap: 12px; }
+	.spectral-article :global(.spectral-pixels figure) { margin:0; }
+	.spectral-article :global(.spectral-pixels canvas) { width:100%; image-rendering:pixelated; border:1px solid var(--line); }
+	@media (max-width: 840px) {
+		.hero,.chapter { grid-template-columns:minmax(0,1fr); }
+		.chapter { gap:14px; }
+		.cover { max-width:450px; }
+	}
+	@media (max-width: 750px) {
+		.record-pair { grid-template-columns:minmax(0,1fr); }
+	}
+	@media (max-width: 580px) {
+		.pickup-pair { grid-template-columns:minmax(0,1fr); }
+		th,td { padding:6px; }
+		.spectral-article :global(.spectral-pixels) { grid-template-columns:minmax(0,1fr); }
+	}
+</style>

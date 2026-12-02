@@ -13,6 +13,7 @@
 	--experimentacao: #a95cff;
 	--reparo: #ff5c7a;
 	--diagnostico: #38e6b0;
+	--matematica-aplicada: #9eb8ff;
 	--white-neon: #ffffff;
 }
 
@@ -79,6 +80,10 @@ a {
 
 .diagnostico {
 	color: var(--diagnostico);
+}
+
+.matematica-aplicada {
+	color: var(--matematica-aplicada);
 }
 
 .container {

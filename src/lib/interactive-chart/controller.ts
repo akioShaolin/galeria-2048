@@ -152,7 +152,8 @@ export class InteractiveChart extends HTMLElement {
 					if (old && old.defaultUnit === view.defaultUnit && (old.scale === "linear" || view.positive)) {
 						view.scale = old.scale; view.unit = old.unit;
 						if (old.base !== old.home) view.base = old.base;
-						if (validDomain(old.domain, view.scale) && validDomain(view.base, view.scale)) view.domain = constrain(view, old.domain);
+						if ((old.base !== old.home || old.domain.some((limit, i) => limit !== old.base[i])) &&
+							validDomain(old.domain, view.scale) && validDomain(view.base, view.scale)) view.domain = constrain(view, old.domain);
 					}
 				}
 			} else {
@@ -189,6 +190,7 @@ export class InteractiveChart extends HTMLElement {
 				range[0] = Math.min(range[0], v * factor); range[1] = Math.max(range[1], v * factor);
 			};
 			if ("value" in s) add(s.value);
+			if (s.type === "stem") add(s.baseline ?? 0);
 			for (const p of s.points) { xmin = Math.min(xmin, p.x); xmax = Math.max(xmax, p.x); add(p.y); add(p.lower); add(p.upper); }
 		}
 		const xScale = config.x.scale ?? "linear";

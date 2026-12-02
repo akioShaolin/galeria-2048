@@ -1,0 +1,142 @@
+---
+import { neutralScopes } from "../lib/spectral/scopes";
+const initial = neutralScopes(0);
+const phases = ["#35e8ff", "#ffad59", "#a78bfa"];
+---
+
+<figure class="neutral-demo" data-neutral-demo aria-labelledby="neutro-demo-titulo">
+	<figcaption id="neutro-demo-titulo"><strong>Da senoide ao neutro</strong> · Simulação de três fases equilibradas, com fundamental de 60 Hz.</figcaption>
+	<div class="trace">
+		<b>Correntes das fases <span>· instantâneas, em A</span></b>
+		<div class="graph">
+			<div class="ticks" aria-hidden="true"><span>+28</span><span>0</span><span>−28</span></div>
+			<svg viewBox="0 0 480 110" preserveAspectRatio="none" role="img" aria-label="Correntes instantâneas das fases A, B e C, em uma janela de 33,33 ms e entre −28 e +28 A">
+				<path class="grid" d="M0 55H480 M120 0V110 M240 0V110 M360 0V110" />
+				{initial.phases.map((line, i) => <polyline data-phase={i} points={line} stroke={phases[i]} stroke-dasharray={i === 1 ? "6 3" : i === 2 ? "2 2" : undefined} />)}
+			</svg>
+		</div>
+		<div class="legend"><span>A</span><span>B (tracejado)</span><span>C (pontilhado)</span></div>
+	</div>
+	<div class="trace">
+		<b>Corrente no neutro <span>· instantânea, em A</span></b>
+		<div class="graph">
+			<div class="ticks" aria-hidden="true"><span>+28</span><span>0</span><span>−28</span></div>
+			<svg viewBox="0 0 480 110" preserveAspectRatio="none" role="img" aria-label="Soma instantânea das três fases: inicialmente zero, depois uma senoide de 180 Hz. Mesmas escalas do gráfico superior.">
+				<path class="grid" d="M0 55H480 M120 0V110 M240 0V110 M360 0V110" />
+				<polyline data-neutral points={initial.neutral} stroke="#cfff00" />
+			</svg>
+		</div>
+		<div class="time" aria-hidden="true"><span>0</span><span>16,67</span><span>33,33 ms</span></div>
+	</div>
+	<dl class="currents">
+		<div><dt>Fundamental</dt><dd>10 A RMS</dd></div>
+		<div><dt>3ª harmônica</dt><dd data-third>0 A RMS</dd></div>
+		<div><dt>Fase total</dt><dd data-phase-rms>10 A RMS</dd></div>
+		<div><dt>Neutro</dt><dd data-neutral-rms>0 A RMS</dd></div>
+	</dl>
+	<p data-neutral-result>As três senoides se cancelam no neutro.</p>
+	<div class="tools" hidden>
+		<button type="button" data-neutral-toggle>Pausar</button>
+		<button type="button" data-neutral-replay>Repetir</button>
+		<button type="button" data-neutral-end>Mostrar resultado</button>
+	</div>
+	<noscript><p>Quando se acrescentam 6 A RMS de terceira harmônica por fase, o total por fase é 11,66 A RMS. As três terceiras se somam no neutro: 18 A RMS a 180 Hz.</p></noscript>
+</figure>
+
+<script>
+	import { neutralDemoRMS } from "../lib/spectral/math";
+	import { neutralScopes } from "../lib/spectral/scopes";
+
+	const fmt = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
+	for (const demo of document.querySelectorAll<HTMLElement>("[data-neutral-demo]")) {
+		const phases = [...demo.querySelectorAll<SVGPolylineElement>("[data-phase]")];
+		const neutral = demo.querySelector<SVGPolylineElement>("[data-neutral]")!;
+		const toggle = demo.querySelector<HTMLButtonElement>("[data-neutral-toggle]")!;
+		const result = demo.querySelector<HTMLElement>("[data-neutral-result]")!;
+		const thirdValue = demo.querySelector<HTMLElement>("[data-third]")!;
+		const phaseValue = demo.querySelector<HTMLElement>("[data-phase-rms]")!;
+		const neutralValue = demo.querySelector<HTMLElement>("[data-neutral-rms]")!;
+		const motion = matchMedia("(prefers-reduced-motion: reduce)");
+		const duration = 5600, hold = 850;
+		let playing = !motion.matches, visible = false, pageActive = true, elapsed = 0, previous = 0, frame = 0, lastThird = -1;
+		const abort = new AbortController(), options = { signal: abort.signal };
+
+		const paint = () => {
+			const third = Math.round(600 * Math.max(0, (elapsed - hold) / (duration - hold))) / 100;
+			if (third === lastThird) return;
+			lastThird = third;
+			const paths = neutralScopes(third), rms = neutralDemoRMS(third);
+			phases.forEach((line, i) => line.setAttribute("points", paths.phases[i]));
+			neutral.setAttribute("points", paths.neutral);
+			thirdValue.textContent = `${fmt.format(third)} A RMS`;
+			phaseValue.textContent = `${fmt.format(rms.phase)} A RMS`;
+			neutralValue.textContent = `${fmt.format(rms.neutral)} A RMS`;
+			const exceeds = rms.neutral > rms.phase;
+			demo.toggleAttribute("data-exceeds", exceeds);
+			result.textContent = exceeds ? "O neutro ultrapassou o valor eficaz de cada fase. O traço no neutro é de 180 Hz." : third > 0 ? "As terceiras harmônicas estão em fase: o neutro já tem corrente a 180 Hz." : "As três senoides se cancelam no neutro.";
+		};
+		const sync = () => {
+			toggle.textContent = elapsed >= duration ? "Concluído" : playing ? "Pausar" : "Retomar";
+			toggle.disabled = elapsed >= duration;
+			if (playing && visible && pageActive && !document.hidden && elapsed < duration) {
+				if (!frame) frame = requestAnimationFrame(tick);
+			} else {
+				cancelAnimationFrame(frame);
+				frame = previous = 0;
+			}
+		};
+		function tick(now: number) {
+			frame = 0;
+			if (previous) elapsed = Math.min(duration, elapsed + now - previous);
+			previous = now;
+			paint();
+			if (elapsed >= duration) playing = false;
+			sync();
+		}
+		toggle.addEventListener("click", () => { playing = !playing; sync(); }, options);
+		demo.querySelector("[data-neutral-replay]")!.addEventListener("click", () => { elapsed = previous = 0; playing = true; paint(); sync(); }, options);
+		demo.querySelector("[data-neutral-end]")!.addEventListener("click", () => { elapsed = duration; playing = false; paint(); sync(); }, options);
+		demo.addEventListener("spectral:reset", () => { elapsed = previous = 0; playing = !motion.matches; paint(); sync(); }, options);
+		document.addEventListener("visibilitychange", sync, options);
+		motion.addEventListener("change", event => { if (event.matches) { playing = false; sync(); } }, options);
+		const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); });
+		observer.observe(demo);
+		window.addEventListener("pagehide", event => {
+			pageActive = false;
+			sync();
+			if (!event.persisted) { observer.disconnect(); abort.abort(); }
+		}, options);
+		window.addEventListener("pageshow", () => { pageActive = true; sync(); }, options);
+		demo.querySelector<HTMLElement>(".tools")!.hidden = false;
+		paint(); sync();
+	}
+</script>
+
+<style>
+	.neutral-demo { margin: 20px 0 26px; padding: clamp(12px, 2vw, 20px); border: 1px solid var(--line); background: var(--surface); }
+	figcaption, .trace b, .legend, .time, .ticks, .currents, button, p { font: .875rem/1.5 monospace; }
+	figcaption, .trace b, .currents dd { color: var(--text); }
+	.trace { margin-top: 10px; }
+	.trace b span, figcaption, .ticks, .time, .currents dt, p { color: var(--muted); }
+	.graph { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 4px; margin-top: 4px; }
+	.ticks { display: flex; flex-direction: column; justify-content: space-between; }
+	svg { display: block; width: 100%; height: clamp(85px, 12vw, 110px); background: var(--bg); border: 1px solid var(--line); }
+	.grid, polyline { fill: none; vector-effect: non-scaling-stroke; }
+	.grid { stroke: var(--line); }
+	polyline { stroke-width: 2; }
+	.legend, .time { display:flex; gap: 10px; margin: 3px 0 0 38px; }
+	.legend { flex-wrap: wrap; }
+	.legend span:nth-child(1) { color: #35e8ff; }
+	.legend span:nth-child(2) { color: #ffad59; }
+	.legend span:nth-child(3) { color: #a78bfa; }
+	.time { justify-content: space-between; }
+	.currents { display: grid; grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); gap: 5px 10px; margin: 12px 0 0; }
+	.currents dd { margin: 0; }
+	[data-exceeds] [data-neutral-rms] { color: var(--eletronica); }
+	.tools { display: flex; flex-wrap: wrap; gap: 7px; }
+	.tools[hidden] { display: none; }
+	button { min-height: 40px; background: var(--bg); color: var(--text); border: 1px solid var(--line); padding: 6px 10px; cursor: pointer; }
+	button:disabled { color: var(--muted); cursor: default; }
+	button:focus-visible { outline: 2px solid var(--matematica-aplicada); outline-offset: 2px; }
+	p { margin: 8px 0 12px; }
+</style>

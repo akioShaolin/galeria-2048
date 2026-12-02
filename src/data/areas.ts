@@ -7,6 +7,7 @@ export const areas = [
 	{ label: "EXPERIMENTAÇÃO", slug: "experimentacao", tone: "experimentacao" },
 	{ label: "REPARO", slug: "reparo", tone: "reparo" },
 	{ label: "DIAGNÓSTICO", slug: "diagnostico", tone: "diagnostico" },
+	{ label: "MATEMÁTICA APLICADA", slug: "matematica-aplicada", tone: "matematica-aplicada" },
 ] as const;
 
 export type Area = (typeof areas)[number];

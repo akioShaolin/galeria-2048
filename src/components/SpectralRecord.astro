@@ -1,0 +1,40 @@
+---
+import InteractiveChart from "./InteractiveChart.astro";
+import EditorialImage from "./EditorialImage.astro";
+import type { ChartConfig } from "../lib/interactive-chart/data";
+
+interface Props {
+	title: string;
+	description: string;
+	config?: ChartConfig;
+	caption: string;
+	src: string;
+	alt: string;
+}
+const { title, description, config, caption, src, alt } = Astro.props;
+---
+
+<div class="record">
+	{config ? (
+		<>
+			<div class="interactive"><InteractiveChart {title} {description} {config} compact /></div>
+			<noscript>
+				<figure>
+					<img {src} {alt} width="1160" height="507" loading="lazy" decoding="async" />
+					<figcaption>{caption}</figcaption>
+				</figure>
+			</noscript>
+		</>
+	) : <EditorialImage {src} {alt} {caption} fit="contain" />}
+</div>
+
+<style>
+	.record { min-width: 0; margin: 22px 0; }
+	.interactive { display: none; }
+	:global(html[data-spectral-js]) .interactive { display: block; }
+	figure { margin: 0; }
+	.record > :global(.editorial-image) { margin: 0; }
+	.record :global(.editorial-image__trigger img) { height: auto; aspect-ratio: 1160 / 507; }
+	img { display: block; width: 100%; height: auto; border: 1px solid var(--line); }
+	figcaption { margin-top: 10px; color: var(--muted); font: .875rem/1.55 monospace; }
+</style>

@@ -141,3 +141,5 @@ Generate an artistic concept board with a primary screen and original icon conce
 - Material de implementação YIN: https://labrosa.ee.columbia.edu/doc/yin.html
 
 Estas fontes fundamentam a direção inicial; a pesquisa e a implementação devem verificar compatibilidade, licenças e limitações específicas. Metas de precisão e desempenho acima são critérios propostos para teste, não resultados já obtidos.
+
+> **Nota sobre as fontes:** os endereços iniciais do YIN foram preservados como parte do registro. A referência bibliográfica do artigo original de Alain de Cheveigné e Hideki Kawahara está disponível no [PubMed](https://pubmed.ncbi.nlm.nih.gov/12002874/).

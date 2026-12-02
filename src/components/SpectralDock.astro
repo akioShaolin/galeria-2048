@@ -1,0 +1,38 @@
+---
+import { contours, logoCurves, logoOpacity, logoPaths, logoStages, logoViewBox } from "../lib/spectral/epicycles";
+const opacity = logoOpacity(0);
+const first = logoPaths(logoCurves(logoStages[0]), opacity);
+const colors: Record<string, string> = { "#ab1585": "var(--audio)", "#ababab": "#bfc7cf" };
+---
+
+<footer id="onda-da-leitura" class="dock" data-spectral-dock aria-label="Progresso da leitura">
+	<div class="strip">
+		<div class="label"><span data-dock-label>{logoStages[0].label}</span><span class="sr-only" data-progress-status aria-live="polite">Etapa 1 de 8.</span></div>
+		<svg id="spectral-dock-wave" viewBox={logoViewBox} role="img" aria-label="Desenho que ganha detalhes ao longo da leitura">
+			{contours.map(({ id, color }, i) => <path data-dock-line={id} d={first[i]} opacity={opacity[i]} stroke={colors[color ?? ""] ?? color ?? "var(--text)"} />)}
+		</svg>
+		<div class="actions">
+			<button data-reset-progress type="button" aria-label="Reiniciar na fundamental" title="Reiniciar na fundamental" hidden>↺</button>
+			<button data-dock-toggle type="button" aria-label="Recolher o desenho" title="Recolher o desenho" aria-controls="spectral-dock-wave" aria-expanded="true">⌄</button>
+		</div>
+	</div>
+</footer>
+
+<style>
+	:global(html[data-spectral-js]) { --spectral-dock-height: 72px; scroll-padding-bottom: calc(var(--spectral-dock-height) + env(safe-area-inset-bottom, 0px) + 15px); }
+	:global(html[data-spectral-js][data-dock-collapsed]) { --spectral-dock-height: 46px; }
+	:global(html[data-spectral-js] body) { padding-bottom: calc(var(--spectral-dock-height) + env(safe-area-inset-bottom, 0px)); }
+	.dock { display: none; position: fixed; inset: auto 0 0; z-index: 10; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--bg); }
+	:global(html[data-spectral-js]) .dock { display: block; }
+	.strip { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(91px, 1fr); gap: clamp(5px, 1.8vw, 22px); width: min(1180px, calc(100% - 24px)); min-height: calc(var(--spectral-dock-height) - 1px); margin: 0 auto; }
+	.label { color: var(--matematica-aplicada); font: 700 .875rem/1.28 monospace; }
+	svg { display: block; justify-self: center; width: 100%; max-width: 560px; height: 63.6px; }
+	path { fill: none; vector-effect: non-scaling-stroke; stroke-width: .8; stroke-linejoin: round; stroke-linecap: round; }
+	.actions { display: flex; justify-self: end; gap: 3px; }
+	button { background: var(--surface); color: var(--text); border: 1px solid var(--line); min-width: 44px; min-height: 44px; padding: 0; font: 1.25rem/1 Arial, sans-serif; cursor: pointer; }
+	button:focus-visible { outline: 2px solid var(--matematica-aplicada); outline-offset: -3px; }
+	.dock [hidden], :global(html[data-dock-collapsed]) .dock svg { display: none; }
+	:global(html[data-dock-collapsed]) .label { grid-column: 1 / 3; }
+	:global(html[data-dock-collapsed]) .actions { grid-column: 3; }
+	@media (max-width: 470px) { svg { height: 54px; } }
+</style>

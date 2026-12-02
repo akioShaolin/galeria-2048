@@ -174,6 +174,7 @@ const relationsByKind = {
 	} from "cytoscape";
 	import type { MonsterHubGraph, MonsterHubNodeData } from "../data/monsterHub";
 	import { HUB_NODE_WIDTH, HUB_NODE_HEIGHT } from "../data/monsterHubLayout";
+	import { HUB_INFLUENCE_OFFSET } from "../data/monsterHubGeometry";
 
 	type PositionedGraph = {
 		nodes: Array<NodeDefinition & MonsterHubGraph["nodes"][number]>;
@@ -445,7 +446,7 @@ const relationsByKind = {
 				{
 					selector: 'edge[kind = "influencia"]',
 					style: {
-						"curve-style": "unbundled-bezier", "control-point-distances": 25, "control-point-weights": 0.5,
+						"curve-style": "unbundled-bezier", "control-point-distances": HUB_INFLUENCE_OFFSET, "control-point-weights": 0.5,
 						"line-color": "#ff8a00", "target-arrow-color": "#ff8a00", "line-style": "dashed",
 					},
 				},
