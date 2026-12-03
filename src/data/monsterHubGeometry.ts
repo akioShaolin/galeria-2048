@@ -1,18 +1,21 @@
 export const HUB_NODE_WIDTH = 230;
 export const HUB_NODE_HEIGHT = 124;
+export const HUB_NODE_BORDER = 1;
+export const HUB_PARENT_PORT = (HUB_NODE_WIDTH + HUB_NODE_BORDER) / 2;
 export const HUB_INFLUENCE_OFFSET = 25;
+export const HUB_PARALLEL_OFFSET = 39;
 
 export type Point = { x: number; y: number };
 type Bounds = { minX: number; maxX: number; minY: number; maxY: number };
 type Segment = { start: Point; end: Point; dx: number; dy: number; length: number; box: Bounds };
 export type Route = {
-	source: string; target: string; kind: "parentesco" | "influencia";
+	source: string; target: string; kind: "parentesco" | "influencia" | "paralelo";
 	segments: Segment[]; box: Bounds;
 };
 
 const EPS = 0.01;
-const halfWidth = HUB_NODE_WIDTH / 2;
-const halfHeight = HUB_NODE_HEIGHT / 2;
+const halfWidth = HUB_PARENT_PORT;
+const halfHeight = (HUB_NODE_HEIGHT + HUB_NODE_BORDER) / 2;
 
 export function makeRoute(source: string, target: string, kind: Route["kind"], points: Point[]): Route {
 	const segments = points.slice(1).flatMap((end, index) => {
@@ -32,51 +35,57 @@ export function makeRoute(source: string, target: string, kind: Route["kind"], p
 	} };
 }
 
-// Intersect a ray with the same rounded rectangle as the renderer. It uses the
-// outside of the normal 1px border; selected-node borders and arrows are cosmetic.
-function nodeBoundary(center: Point, toward: Point): Point {
-	const dx = toward.x - center.x;
-	const dy = toward.y - center.y;
-	const rx = halfWidth + 0.5;
-	const ry = halfHeight + 0.5;
-	const limit = Math.min(rx / Math.abs(dx), ry / Math.abs(dy));
-	if (!Number.isFinite(limit)) return center;
-	const radius = 8;
-	if (Math.abs(dx * limit) <= rx - radius || Math.abs(dy * limit) <= ry - radius) {
-		return { x: center.x + limit * dx, y: center.y + limit * dy };
-	}
-	const cx = rx - radius;
-	const cy = ry - radius;
-	const a = dx * dx + dy * dy;
-	const b = Math.abs(dx) * cx + Math.abs(dy) * cy;
-	const t = (b + Math.sqrt(Math.max(0, b * b - a * (cx * cx + cy * cy - radius * radius)))) / a;
-	return { x: center.x + t * dx, y: center.y + t * dy };
-}
-
-/** Sample the existing single-control-point Cytoscape quadratic, not the center-to-center chord. */
-export function influencePoints(source: Point, target: Point): Point[] {
-	const left = nodeBoundary(source, target);
-	const right = nodeBoundary(target, source);
+function curveControl(source: Point, target: Point, offset: number): Point {
 	const dx = target.x - source.x;
 	const dy = target.y - source.y;
 	const length = Math.hypot(dx, dy);
-	if (length < EPS) return [left, right];
-	const control = {
-		x: (left.x + right.x) / 2 - dy / length * HUB_INFLUENCE_OFFSET,
-		y: (left.y + right.y) / 2 + dx / length * HUB_INFLUENCE_OFFSET,
+	if (length < EPS) return source;
+	return {
+		x: (source.x + target.x) / 2 - dy / length * offset,
+		y: (source.y + target.y) / 2 + dx / length * offset,
 	};
-	const start = nodeBoundary(source, control);
-	const end = nodeBoundary(target, control);
+}
+
+function sampleCurve(source: Point, control: Point, target: Point): Point[] {
 	// A quadratic's chord deviation shrinks by 4 per subdivision.
-	const steps = 16;
+	const steps = 24;
 	return Array.from({ length: steps + 1 }, (_, i) => {
 		const t = i / steps;
 		const u = 1 - t;
 		return {
-			x: u * u * start.x + 2 * u * t * control.x + t * t * end.x,
-			y: u * u * start.y + 2 * u * t * control.y + t * t * end.y,
+			x: u * u * source.x + 2 * u * t * control.x + t * t * target.x,
+			y: u * u * source.y + 2 * u * t * control.y + t * t * target.y,
 		};
 	});
+}
+
+/** Measure the entire secondary curve from center to center. */
+export function secondaryPoints(source: Point, target: Point, offset: number): Point[] {
+	return sampleCurve(source, curveControl(source, target, offset), target);
+}
+
+// The canvas also draws a quadratic from the two rounded card borders to the
+// same control point. This is a different path, not a subsegment of the first.
+export function visibleSecondaryPoints(source: Point, target: Point, offset: number): Point[] {
+	const control = curveControl(source, target, offset);
+	return sampleCurve(cardIntersection(source, control), control, cardIntersection(target, control));
+}
+
+function cardIntersection(center: Point, toward: Point): Point {
+	const dx = toward.x - center.x;
+	const dy = toward.y - center.y;
+	const limit = Math.min(halfWidth / Math.abs(dx), halfHeight / Math.abs(dy));
+	if (!Number.isFinite(limit) || limit >= 1) return toward;
+	const radius = 8;
+	const cx = halfWidth - radius;
+	const cy = halfHeight - radius;
+	if (Math.abs(dx * limit) <= cx || Math.abs(dy * limit) <= cy) {
+		return { x: center.x + limit * dx, y: center.y + limit * dy };
+	}
+	const a = dx * dx + dy * dy;
+	const b = Math.abs(dx) * cx + Math.abs(dy) * cy;
+	const t = (b + Math.sqrt(Math.max(0, b * b - a * (cx * cx + cy * cy - radius * radius)))) / a;
+	return { x: center.x + t * dx, y: center.y + t * dy };
 }
 
 const overlaps = (a: Bounds, b: Bounds) =>

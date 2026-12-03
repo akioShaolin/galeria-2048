@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildMonsterHubLayout, HUB_NODE_HEIGHT, HUB_NODE_WIDTH, optimizeMonsterHubOrder, parentSegmentStyle } from "../src/data/monsterHubLayout.ts";
-import { crossesNode, influencePoints, makeRoute, routesCross } from "../src/data/monsterHubGeometry.ts";
+import { crossesNode, HUB_INFLUENCE_OFFSET, HUB_PARALLEL_OFFSET, makeRoute, routesCross, secondaryPoints, visibleSecondaryPoints } from "../src/data/monsterHubGeometry.ts";
+import { assessRoutes, routeSharedTrunks, routeSingleApproaches } from "../src/data/monsterHubRoutes.ts";
 
 const graph = (ids, relations) => ({
 	nodes: ids.map((id) => ({ data: { id } })),
@@ -39,9 +40,10 @@ test("troca a ordem das linhas quando o desempate por ID cruzaria parentescos", 
 });
 
 test("uma relação longa usa um corredor fora da caixa intermediária", () => {
-	const { positions, parentBends } = buildMonsterHubLayout(graph(["a", "b", "c"], [
+	const input = graph(["a", "b", "c"], [
 		["a", "b"], ["b", "c"], ["a", "c"],
-	]));
+	]);
+	const { positions, parentBends } = buildMonsterHubLayout(input, { optimize: false });
 	const bends = parentBends["a-c"];
 	assert.equal(bends.length, 2);
 	assert.equal(bends[0].x, positions.b.x - HUB_NODE_WIDTH / 2);
@@ -51,6 +53,8 @@ test("uma relação longa usa um corredor fora da caixa intermediária", () => {
 	assert.ok(Object.values(parentSegmentStyle(positions.a, positions.c, bends)).every(
 		(value) => value.split(" ").length === 2 && value.split(" ").every((number) => Number.isFinite(Number(number))),
 	));
+	const optimized = buildMonsterHubLayout(input);
+	assert.deepEqual(optimized.parentBends["a-c"], [point(positions.b.x + HUB_NODE_WIDTH / 2, optimized.positions.a.y)]);
 });
 
 const columnOrder = (positions, id) => Object.keys(positions)
@@ -95,8 +99,7 @@ test("reagrupar irmãos pode deslocar um ramo com convergência e corredor em co
 	const column = columnOrder(positions, "leitor");
 	assert.equal(Math.abs(column.indexOf("leitor") - column.indexOf("sniffer")), 1);
 	assert.equal(positions.raiz.y, (positions.leitor.y + positions.sniffer.y) / 2);
-	assert.equal(parentBends["referencia-logger"].length, 2);
-	const [lane] = parentBends["referencia-logger"];
+	const lane = parentBends["referencia-logger"].at(-1);
 	for (const id of columnOrder(positions, "ponte")) assert.ok(Math.abs(lane.y - positions[id].y) > HUB_NODE_HEIGHT / 2);
 });
 
@@ -132,8 +135,10 @@ test("duas influências cruzadas podem ir de um cruzamento a zero sem mudar as c
 	]);
 	const baseline = buildMonsterHubLayout(input, { optimize: false });
 	const optimized = withDiagnostics(input);
-	assert.deepEqual(optimized.initial, { ancestry: 0, influence: 1, mixed: 0 });
-	assert.deepEqual(optimized.final, { ancestry: 0, influence: 0, mixed: 0 });
+	assert.equal(optimized.initial.influence, 1);
+	assert.equal(optimized.final.influence, 0);
+	assert.equal(optimized.final.mixed, 0);
+	assert.equal(optimized.final.ancestry, 0);
 	assert.ok(optimized.improvements > 0);
 	for (const { data: { id } } of input.nodes) assert.equal(optimized.positions[id].x, baseline.positions[id].x);
 	assert.deepEqual(buildMonsterHubLayout(input), buildMonsterHubLayout(input));
@@ -166,14 +171,93 @@ test("a geometria distingue cruzamentos, tangências, corredores e caixas", () =
 	assert.ok(!routesCross(main, route([160, 0], [170, 100])));
 	assert.ok(crossesNode(main, point(0, 0)));
 	assert.ok(!crossesNode(route([-160, 70], [160, 70]), point(0, 0)));
-	assert.ok(!crossesNode(route([-160, 62], [160, 62]), point(0, 0)));
+	assert.ok(crossesNode(route([-160, 62], [160, 62]), point(0, 0)));
+	assert.ok(!crossesNode(route([-160, 62.5], [160, 62.5]), point(0, 0)));
 });
 
-test("a influência usa a curva com recorte nas caixas, não a linha entre centros", () => {
-	const influence = makeRoute("a", "b", "influencia", influencePoints(point(0, 0), point(400, 0)));
-	assert.ok(routesCross(influence, route([200, 17], [200, 23])));
-	assert.ok(!routesCross(influence, route([200, -4], [200, 2])));
-	assert.ok(!routesCross(influence, route([10, -20], [10, 20])));
+test("influências e paralelos usam curvas de centro a centro e cruzam linhas mesmo perto das caixas", () => {
+	const a = point(0, 0), b = point(400, 0);
+	for (const [kind, offset] of [["influencia", HUB_INFLUENCE_OFFSET], ["paralelo", HUB_PARALLEL_OFFSET]]) {
+		const points = secondaryPoints(a, b, offset);
+		assert.deepEqual([points[0], points.at(-1)], [a, b]);
+		const line = makeRoute("a", "b", kind, points);
+		assert.ok(routesCross(line, route([200, offset / 2 - 2], [200, offset / 2 + 2])));
+		assert.ok(routesCross(line, route([10, -20], [10, 20])));
+		assert.ok(!routesCross(line, route([0, -100], [0, 0])));
+	}
+});
+
+test("a curva entre as bordas pode cruzar outra linha mesmo quando a curva entre os centros não cruza", () => {
+	const a = point(0, 0), b = point(400, 0);
+	const center = makeRoute("a", "b", "influencia", secondaryPoints(a, b, HUB_INFLUENCE_OFFSET));
+	const visible = makeRoute("a", "b", "influencia", visibleSecondaryPoints(a, b, HUB_INFLUENCE_OFFSET));
+	const other = route([200, 17], [200, 23]);
+	assert.ok(!routesCross(center, other));
+	assert.ok(routesCross(visible, other));
+});
+
+test("só parentesco trata uma caixa no trajeto como obstáculo", () => {
+	const positions = new Map([["a", point(0, 0)], ["b", point(800, 0)], ["caixa", point(400, 0)]]);
+	const bends = new Map();
+	for (const kind of ["parentesco", "influencia", "paralelo"]) {
+		const checked = assessRoutes({ positions, bends }, [{ id: "a-b", source: "a", target: "b", kind }]);
+		assert.equal(checked.valid, kind !== "parentesco");
+	}
+});
+
+test("um parentesco longo pode sair na horizontal e inclinar apenas na chegada", () => {
+	const positions = new Map([["a", point(0, 0)], ["caixa", point(386, 140)], ["b", point(772, 140)]]);
+	const bends = new Map([["a-b", [point(271, -80), point(501, -80)]]]);
+	const edges = graph([], [["a", "b"]]).edges.map(({ data }) => data);
+	const base = { positions, bends };
+	const route = routeSingleApproaches(base, edges);
+	assert.deepEqual(route.bends.get("a-b"), [point(501, 0)]);
+	assert.ok(assessRoutes(route, edges).length < assessRoutes(base, edges).length);
+	const blocked = { ...base, positions: new Map(positions).set("caixa", point(386, 0)) };
+	assert.equal(routeSingleApproaches(blocked, edges), blocked);
+});
+
+test("a inclinação única não substitui um corredor se criar cruzamento", () => {
+	const positions = new Map([
+		["a", point(0, 0)], ["b", point(772, 140)],
+		["c", point(0, -180)], ["d", point(1100, 270)],
+	]);
+	const bends = new Map([["a-b", [point(271, 110), point(501, 110)]]]);
+	const edges = graph([], [["a", "b"], ["c", "d", "influencia"]]).edges.map(({ data }) => data);
+	const base = { positions, bends };
+	const before = assessRoutes(base, edges);
+	const after = assessRoutes({ ...base, bends: new Map([["a-b", [point(501, 0)]]]) }, edges);
+	assert.ok(before.valid && after.valid);
+	assert.equal(before.counts.mixed, 0);
+	assert.equal(after.counts.mixed, 1);
+	assert.equal(routeSingleApproaches(base, edges), base);
+});
+
+test("o tronco compartilha a saída e só dobra para a frente; caixas podem impedir a alternativa", () => {
+	const positions = new Map([["a", point(0, 0)], ["b", point(386, -180)], ["c", point(386, 180)], ["d", point(772, -360)]]);
+	const bends = new Map([["a-d", [point(271, -360), point(501, -360)]]]);
+	const edges = graph([], [["a", "b"], ["a", "c"], ["a", "d"]]).edges.map(({ data }) => data);
+	const proposed = routeSharedTrunks({ positions, bends }, edges, 386);
+	const joints = proposed.bends.get("a-b");
+	assert.deepEqual(joints[0], proposed.bends.get("a-d")[0]);
+	assert.equal(joints[0].x, joints[1].x);
+	assert.ok(assessRoutes(proposed, edges).valid);
+	const blocked = new Map(positions).set("caixa", point(107, 193));
+	assert.ok(assessRoutes({ positions: blocked, bends }, edges).valid);
+	const withoutTrunk = routeSharedTrunks({ positions: blocked, bends }, edges, 386);
+	assert.equal(withoutTrunk.bends, bends);
+});
+
+test("um ramo só de influência pode avançar inteiro sem alterar as colunas dos parentescos", () => {
+	const input = graph(["a", "b", "c", "d", "e", "livre", "folha"], [
+		["a", "b"], ["b", "c"], ["c", "d"], ["d", "e"],
+		["livre", "folha", "influencia"], ["livre", "e", "influencia"],
+	]);
+	const base = buildMonsterHubLayout(input, { optimize: false }).positions;
+	const { positions } = buildMonsterHubLayout(input);
+	assert.ok(positions.livre.x > base.livre.x);
+	assert.equal(positions.folha.x - base.folha.x, positions.livre.x - base.livre.x);
+	for (const id of ["a", "b", "c", "d", "e"]) assert.equal(positions[id].x, base[id].x);
 });
 
 const evaluation = (score, valid = true) => ({

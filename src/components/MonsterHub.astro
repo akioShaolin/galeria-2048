@@ -12,7 +12,7 @@ const nodePalette = {
 	artigos: { label: "Artigos", accent: "#b8a1f5", surface: "#1d1729" },
 	oficina: { label: "Casos de oficina", accent: "#f0cf78", surface: "#241e13" },
 };
-const { positions, parentBends, initialFocusNodeId } = buildMonsterHubLayout(graph);
+const { positions, parentBends, secondaryOffsets, initialFocusNodeId } = buildMonsterHubLayout(graph);
 const serializedGraph = JSON.stringify({
 	initialFocusNodeId,
 	nodes: graph.nodes.map((node) => {
@@ -29,6 +29,8 @@ const serializedGraph = JSON.stringify({
 	edges: graph.edges.map((edge) => {
 		const { id, source, target } = edge.data;
 		const bends = parentBends[id];
+		const offset = secondaryOffsets[id];
+		if (offset !== undefined) return { ...edge, style: { "control-point-distances": offset } };
 		return bends?.length
 			? { ...edge, classes: "has-bends", style: parentSegmentStyle(positions[source], positions[target], bends) }
 			: edge;
@@ -174,7 +176,7 @@ const relationsByKind = {
 	} from "cytoscape";
 	import type { MonsterHubGraph, MonsterHubNodeData } from "../data/monsterHub";
 	import { HUB_NODE_WIDTH, HUB_NODE_HEIGHT } from "../data/monsterHubLayout";
-	import { HUB_INFLUENCE_OFFSET } from "../data/monsterHubGeometry";
+	import { HUB_INFLUENCE_OFFSET, HUB_NODE_BORDER, HUB_PARALLEL_OFFSET, HUB_PARENT_PORT } from "../data/monsterHubGeometry";
 
 	type PositionedGraph = {
 		nodes: Array<NodeDefinition & MonsterHubGraph["nodes"][number]>;
@@ -400,7 +402,7 @@ const relationsByKind = {
 						height: HUB_NODE_HEIGHT,
 						"background-color": "data(surface)",
 						"border-color": "data(accent)",
-						"border-width": 1,
+						"border-width": HUB_NODE_BORDER,
 						color: "#f0f2f2",
 						"font-family": "Courier New, monospace",
 						"font-size": 14,
@@ -429,8 +431,9 @@ const relationsByKind = {
 					selector: 'edge[kind = "parentesco"]',
 					style: {
 						"curve-style": "straight",
-						"source-endpoint": "50% 0%",
-						"target-endpoint": "-50% 0%",
+						// Fixed ports keep shared segments aligned even when focus thickens a card's border.
+						"source-endpoint": `${HUB_PARENT_PORT}px 0px`,
+						"target-endpoint": `${-HUB_PARENT_PORT}px 0px`,
 						// @ts-expect-error O Cytoscape aceita "endpoints" em execução, mas ainda não o declara no tipo.
 						"edge-distances": "endpoints",
 						"line-color": "#00d9ff",
@@ -446,14 +449,14 @@ const relationsByKind = {
 				{
 					selector: 'edge[kind = "influencia"]',
 					style: {
-						"curve-style": "unbundled-bezier", "control-point-distances": HUB_INFLUENCE_OFFSET, "control-point-weights": 0.5,
+						"curve-style": "unbundled-bezier", "edge-distances": "node-position", "control-point-distances": HUB_INFLUENCE_OFFSET, "control-point-weights": 0.5,
 						"line-color": "#ff8a00", "target-arrow-color": "#ff8a00", "line-style": "dashed",
 					},
 				},
 				{
 					selector: 'edge[kind = "paralelo"]',
 					style: {
-						"curve-style": "unbundled-bezier", "control-point-distances": 39, "control-point-weights": 0.5,
+						"curve-style": "unbundled-bezier", "edge-distances": "node-position", "control-point-distances": HUB_PARALLEL_OFFSET, "control-point-weights": 0.5,
 						"line-color": "#ff20c7", "target-arrow-shape": "none", "line-style": "dotted", width: 2,
 					},
 				},

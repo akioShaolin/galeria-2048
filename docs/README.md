@@ -1,7 +1,7 @@
 # Documentação da Galeria -2048
 
 - [Regras do repositório](../AGENTS.md) e [guia editorial](AI_EDITORIAL_GUIDE.md): idioma, tom, fontes, privacidade e validação.
-- [Monster Hub](monster-hub/README.md): parentesco, influência, paralelo, layout e navegação do grafo.
+- [Monster Hub](monster-hub/README.md): relações, regras de posicionamento e roteamento, navegação e testes do grafo.
 - [Gráficos interativos](interactive-charts/README.md): integração de dados, zoom, inspeção e CURVE LAB.
 - [Artefatos 3D](3d-artifacts/README.md): modelos para a web, originais e verificação.
 - [Construção Espectral](construcao-espectral/README.md): dados, demonstrações do artigo e síntese de Fourier do letreiro.

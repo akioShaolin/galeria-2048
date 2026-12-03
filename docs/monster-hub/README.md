@@ -21,6 +21,8 @@ projects.ts + articles.ts + workshop.ts
                     ↓
             monsterHubLayout.ts
                     ↓
+   monsterHubRoutes.ts + monsterHubGeometry.ts
+                    ↓
         posições + rotas no build
                     ↓
     Cytoscape.js em MonsterHub.astro
@@ -39,6 +41,12 @@ Não copie esses campos para `relationships.ts`.
 ### `src/data/monsterHub.ts`
 
 O adaptador `buildMonsterHubGraph()` combina o acervo publicado com as relações e produz o formato consumido pelo Cytoscape.
+
+### Layout e roteamento
+
+- [`monsterHubLayout.ts`](../../src/data/monsterHubLayout.ts) atribui colunas, organiza os blocos familiares e testa o deslocamento de ramos livres.
+- [`monsterHubRoutes.ts`](../../src/data/monsterHubRoutes.ts) verifica cruzamentos e cartões, testa troncos de parentesco e ajusta curvas secundárias.
+- [`monsterHubGeometry.ts`](../../src/data/monsterHubGeometry.ts) fornece a geometria usada nessas verificações. As posições e os trajetos chegam prontos ao navegador.
 
 ### `src/components/LineageGraph.astro`
 
@@ -89,9 +97,10 @@ Uma aresta representa uma relação cadastrada em `relationships.ts`.
 O Astro calcula as posições em `src/data/monsterHubLayout.ts` e as entrega ao Cytoscape como layout `preset`. As relações de `parentesco` determinam a ordem obrigatória das colunas, da esquerda (ascendentes) para a direita (descendentes). Uma `influencia` pode orientar a posição nesse mesmo sentido se não criar um ciclo. `paralelo` não impõe uma direção nem muda o parentesco.
 
 Depois de atribuir as colunas, o cálculo ordena os blocos familiares, ajusta
-a altura dos nós e testa alternativas para reduzir cruzamentos. Uma aresta
-de parentesco entre colunas vizinhas é reta; quando pula colunas, passa por
-espaços reservados, sem atravessar caixas. A busca não garante o melhor
+a altura dos nós e testa alternativas para reduzir cruzamentos. No parentesco,
+uma reta entre colunas vizinhas é o ponto de partida; trechos longos usam
+espaços reservados. Um grupo pode dividir a saída em um tronco comum.
+Nenhum trecho de parentesco atravessa cartões. A busca não garante o melhor
 desenho possível para toda topologia.
 
 O cálculo é determinístico: IDs resolvem empates e os componentes desconectados são distribuídos em fileiras previsíveis. Filtros, seleção, zoom e redimensionamento não recalculam o layout. As caixas ficam fixas para preservar as passagens reservadas; arrastar move o mapa. Selecionar um nó destaca sua vizinhança e atualiza o painel lateral.
@@ -117,6 +126,14 @@ parentescos vem depois dessas duas restrições. Arestas longas usam segmentos
 horizontais em faixas virtuais nas colunas intermediárias. As faixas não são
 nós do acervo.
 
+Quando há espaço, o parentesco longo mantém a altura da saída até passar
+pela última coluna intermediária e faz uma única diagonal até o descendente.
+Se os cartões já estiverem na mesma altura, o trecho pode ser inteiramente
+horizontal. A alternativa só é aceita se não atravessar cartões nem aumentar
+qualquer contagem de cruzamentos; caso contrário, mantém-se o corredor já
+reservado. Por exemplo, **Gateway Modbus → Grid Export Lab** pode passar na
+horizontal acima do Curve Lab e inclinar apenas na chegada.
+
 ### Influência
 
 `influencia` também é uma relação direcionada:
@@ -127,12 +144,15 @@ influenciador → influenciado
 
 Sempre que possível, o influenciador deve aparecer à esquerda do influenciado.
 
-A influência mantém a mesma curva quadrática simples e tracejada. A ordem
-vertical pode mudar para evitar cruzamentos entre influências ou com a
-genealogia, sem mudar gerações nem piorar cruzamentos de parentesco. Uma
-influência pode apontar para a esquerda quando orientar a coluna no outro
-sentido criaria um ciclo. A busca não acrescenta desvios à curva; algumas
-sobreposições permanecem se não houver alternativa válida encontrada.
+A influência usa uma curva quadrática tracejada. Para medir cruzamentos, a
+curva liga os centros dos cartões. A verificação também testa a curva visível,
+que o navegador redesenha entre as bordas: ela pode se cruzar mesmo quando
+o traço de centro a centro não se cruza. Um mesmo par de arestas só é contado
+uma vez. Passar atrás de uma caixa não é colisão. No desenho, os cartões
+ficam sobre as arestas e a seta permanece visível na borda. A busca pode mudar a ordem
+vertical ou a curvatura para evitar cruzamentos com outras influências e
+com a genealogia. Uma influência pode apontar para a esquerda quando
+orientar a coluna no outro sentido criaria um ciclo.
 
 ### Paralelo
 
@@ -144,13 +164,24 @@ projeto A ↔ projeto B
 
 Sua rota pode ser escolhida livremente para preservar a legibilidade da composição.
 
-Linhas de paralelo podem usar curvas, desvios e cruzamentos com outras relações secundárias. Elas não devem determinar níveis ou gerações do grafo.
+Assim como nas influências, são avaliadas a curva pontilhada de centro a
+centro e a curva desenhada entre as bordas, sem tratar cartões como obstáculos.
+Os cruzamentos que envolvem paralelos
+têm prioridade menor. Paralelos não determinam gerações do grafo.
 
 ### Ramificações
 
-Arestas de parentesco podem coincidir visualmente em parte do percurso.
-Não há fusão de arestas: cada ligação continua independente nos dados e no
-painel. Influências não recebem um novo corredor de roteamento.
+Quando uma saída muito inclinada precisa alcançar uma faixa virtual, o
+algoritmo pode substituir a diagonal inicial por um tronco compartilhado num
+espaço livre entre colunas. Os ramos sobem ou descem nesse espaço e depois
+seguem à direita, nunca voltam à esquerda. Toda a rota é conferida contra
+os cartões, inclusive o tronco, as dobras e as saídas. A rota anterior é
+mantida se a alternativa atravessar um cartão ou piorar os cruzamentos de
+parentesco e influência. Entre os troncos válidos, a busca ainda prefere
+o que cruza menos paralelos. Não há fusão de arestas: cada seta continua
+independente nos dados, na seleção e no painel. As saídas e chegadas usam
+pontos fixos na borda para que o tronco não se desalinhe quando o foco
+engrossar a borda de um cartão.
 
 ### Posicionamento dos nós
 
@@ -170,6 +201,18 @@ paralelo
 ```
 
 As coordenadas não devem ser cadastradas manualmente por projeto.
+
+Um ramo livre de parentesco, composto por um influenciador sem influência
+de entrada e seus destinos terminais exclusivos, pode avançar em conjunto
+na direção das demais influências que saem do grupo. A busca testa vagas
+nas colunas existentes. Aceita o movimento se encurtar os trajetos, não
+aumentar as contagens de cruzamentos, não sobrepor cartões nem inverter
+influências que já seguiam para a direita. Os nós fora do bloco não mudam
+de coluna para acomodá-lo.
+
+No mapa atual, isso permite mover **6ear e VitalRegistro** em conjunto na
+direção do **Lúmen**, sem deslocar o vínculo de parentesco entre Lúmen e
+Construção Espectral. É um exemplo da regra, não uma exceção por ID.
 
 ### Blocos familiares entre colunas
 
@@ -191,31 +234,38 @@ O resultado deve deixar visível **quem gerou quem** antes mesmo da leitura dos 
 `monsterHubLayout.ts` usa o desenho de partida como melhor solução inicial.
 Em cada componente conectado, testa trocas adjacentes de nós, irmãos,
 blocos familiares e faixas virtuais na mesma coluna. Também combina algumas
-trocas em duas colunas vizinhas. Uma proposta não pode abrir novas lacunas
-no bloco de irmãos de pai único nem mudar as colunas.
+trocas em duas colunas vizinhas. Nessa etapa, uma proposta não pode abrir
+novas lacunas no bloco de irmãos de pai único nem mudar as colunas.
 
 A busca rejeita propostas que invertam um parentesco ou façam suas linhas
 atravessarem caixas. Entre as restantes, compara, nesta ordem: cruzamentos
-entre parentescos, entre influências, entre os dois tipos, influências que
-atravessam caixas, lacunas familiares, deslocamento vertical em relação ao
-desenho inicial e comprimento dos trajetos. Linhas de paralelo não entram
-nessa avaliação.
+entre parentescos; soma dos cruzamentos entre influências e entre influência
+e parentesco (em caso de empate, prefere menos cruzamentos entre influências);
+cruzamentos que envolvem pelo menos um paralelo; lacunas familiares;
+deslocamento em relação ao desenho inicial; e comprimento dos trajetos.
+Depois das trocas verticais, o cálculo testa curvaturas alternativas, o
+deslocamento de ramos livres, chegadas com uma única diagonal e troncos
+compartilhados. Se ainda houver cruzamentos de influência, um parentesco
+isolado de dois cartões pode mudar de linha como bloco, mantendo as colunas
+e sem aumentar cruzamentos de parentesco. Por exemplo, o artigo sobre USB
+HID pode mudar de linha junto com o tr_serialProxy em vez de deslocar só o
+descendente.
 
-`monsterHubGeometry.ts` usa os segmentos de parentesco e amostra a curva
-da influência com seus pontos de controle e recorte na borda dos nós. A
-pontuação conta pares de arestas que se cruzam, não cada interseção do mesmo
-par. Toques, pontas compartilhadas e segmentos colineares não contam.
+`monsterHubGeometry.ts` usa os segmentos de parentesco e amostra as curvas
+secundárias a partir dos centros dos nós. A pontuação conta pares de arestas
+que se cruzam, não cada interseção do mesmo par. Toques, pontas compartilhadas
+e segmentos colineares não contam.
 A geometria tem tolerância numérica e ignora detalhes decorativos, como
 as setas.
 
 Cada melhoria substitui a melhor solução e reinicia a contagem de
 tentativas sem melhora. Por componente, a busca para com **96 tentativas
 consecutivas sem melhora**, **320 propostas avaliadas** no total, falta de
-alternativas ou ausência de cruzamentos e obstáculos. A ordem das propostas
+alternativas ou ausência de cruzamentos. A ordem das propostas
 é estável, sem sorteio. Cada avaliação compara arestas aos pares, mas
 descarta pares e segmentos com caixas delimitadoras disjuntas. O custo
 fica no build, não em cada interação. `onDiagnostics` recebe contagens
-antes e depois, tentativas, melhorias e tempo total; `optimize: false`
+antes e depois, tentativas de ordenação, melhorias de ordenação e tempo total; `optimize: false`
 permite comparar com o desenho inicial.
 
 Alguns cruzamentos são inevitáveis sob essas restrições. Dois pais que
@@ -440,6 +490,11 @@ Verificações manuais:
 14. entrar e sair da tela cheia com uma seleção e um filtro ativos; conferir zoom, centro, busca e retorno de foco;
 15. em tela estreita, abrir e fechar os detalhes sem perder a seleção e conferir se os controles continuam alcançáveis;
 16. confirmar que não há erros no console nem validações quebradas.
+17. no ramo do Modbus Reader / Writer, verificar que o tronco e as saídas
+    de parentesco não atravessam cartões e que a seleção não desalinha os
+    trechos compartilhados; aplicar o filtro de parentesco ajuda a isolar o teste;
+18. no desenho completo, confirmar que passar atrás de um cartão é permitido
+    para influência ou paralelo e não significa que a linha termine ali.
 
 Para investigar uma regressão, compare as contagens e o número de propostas
 com `onDiagnostics`. Se o desenho mudou, primeiro diferencie aumento de
