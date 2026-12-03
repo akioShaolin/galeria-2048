@@ -2,6 +2,8 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import SiteHeader from "../../components/SiteHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
+import ArticleByline from "../../components/ArticleByline.astro";
+import ArticleCitation from "../../components/ArticleCitation.astro";
 import Tag from "../../components/Tag.astro";
 import EditorialImage from "../../components/EditorialImage.astro";
 import ImageLightbox from "../../components/ImageLightbox.astro";
@@ -9,10 +11,10 @@ import { articles } from "../../data/articles";
 const article = articles.find(({ id }) => id === "sniffing-usb-wireshark");
 if (!article) throw new Error("Dados do artigo sobre sniffing USB não encontrados.");
 ---
-<BaseLayout title="Do movimento aos bytes: USB HID com Wireshark | Galeria -2048" description={article.description} image={article.image} type="article" keywords={article.keywords}>
+<BaseLayout {article} title="Do movimento aos bytes: USB HID com Wireshark | Galeria -2048" description={article.description} image={article.image} type="article" keywords={article.keywords}>
 	<SiteHeader accent="var(--programacao)" />
 	<main><article>
-		<div class="container"><header class="hero"><div class="eyebrow">[ {article.label} ]</div><h1>DO MOVIMENTO<br /><span>AOS BYTES</span></h1><p class="lead">{article.description}</p><div class="tags">{article.areas.map(({label,tone})=><Tag label={label} tone={tone} />)}</div><div class="meta"><div><span>INÍCIO</span><strong>22 / 09 / 2026</strong></div><div><span>CAPTURA</span><strong>WIRESHARK + USBPCAP</strong></div><div><span>ALVO INICIAL</span><strong>RECEPTOR USB HID</strong></div></div><EditorialImage src={article.image} alt="Composição visual do experimento com mouse, teclado, receptor USB HID e captura no Wireshark" caption="Visão geral do experimento: mouse e teclado compartilham um receptor USB HID, enquanto o Wireshark e o USBPcap tornam os relatórios observáveis." fit="contain" eager /></header></div>
+		<div class="container"><header class="hero"><div class="eyebrow">[ {article.label} ]</div><h1>DO MOVIMENTO<br /><span>AOS BYTES</span></h1><p class="lead">{article.description}</p><ArticleByline {article} /><div class="tags">{article.areas.map(({label,tone})=><Tag label={label} tone={tone} />)}</div><div class="meta"><div><span>INÍCIO</span><strong>22 / 09 / 2026</strong></div><div><span>CAPTURA</span><strong>WIRESHARK + USBPCAP</strong></div><div><span>ALVO INICIAL</span><strong>RECEPTOR USB HID</strong></div></div><EditorialImage src={article.image} alt="Composição visual do experimento com mouse, teclado, receptor USB HID e captura no Wireshark" caption="Visão geral do experimento: mouse e teclado compartilham um receptor USB HID, enquanto o Wireshark e o USBPcap tornam os relatórios observáveis." fit="contain" eager /></header></div>
 
 		<section class="content"><div class="container section-grid"><div class="section-label">01 / A PERGUNTA</div><div class="prose"><h2>O que o computador e o controlador estavam trocando?</h2><p>A curiosidade surgiu durante a parametrização de um controlador de moto elétrica. Ainda não havia hardware CAN disponível para observar diretamente a rede da moto e a USB talvez nem transportasse quadros CAN brutos, mas a conversa entre o software e a interface poderia revelar comandos, parâmetros, respostas, identificadores ou padrões úteis para uma investigação futura.</p><p>Uma pesquisa com apoio de IA levou ao <strong>Wireshark</strong> e ao <strong>USBPcap</strong>. Antes de apontar essas ferramentas para o controlador, decidi começar com algo simples e conhecido: o mouse.</p><div class="path"><span>CONTROLADOR</span><i>↓</i><span>CURIOSIDADE SOBRE USB</span><i>↓</i><span>WIRESHARK + USBPCAP</span><i>↓</i><span>MOUSE E TECLADO</span><i>↓</i><span>AÇÕES VIRAM BYTES</span></div></div></div></section>
 
@@ -37,6 +39,7 @@ if (!article) throw new Error("Dados do artigo sobre sniffing USB não encontrad
 		<section class="content"><div class="container section-grid"><div class="section-label">11 / SEGURANÇA E LIMITES</div><div class="prose"><h2>Capturas também são dados.</h2><ul><li>Capturar somente dispositivos e redes próprios ou com autorização.</li><li>Tratar arquivos <code>.pcapng</code> como potencialmente confidenciais.</li><li>Revisar metadados e conteúdo antes de publicar qualquer captura.</li><li>Não esperar que o Wireshark “quebre” criptografia: pacotes podem estar visíveis enquanto o conteúdo permanece protegido.</li></ul></div></div></section>
 
 		<section class="closing"><div class="signal">[ CHECKPOINT / 22 SET 2026 ]</div><h2>Capturar foi a parte fácil.</h2><p>O trabalho começou ao separar ruído, controlar movimentos, comparar estados e transformar bytes em hipóteses verificáveis. Wireshark e USBPcap entraram no meu conjunto de ferramentas não porque decodificam qualquer protocolo, mas porque oferecem visibilidade para descobrir, documentar e testar.</p></section>
+		<div class="container"><ArticleCitation {article} /></div>
 	</article></main>
 	<ImageLightbox /><SiteFooter rightText="ARTIGO / USB HID / WIRESHARK" />
 </BaseLayout>

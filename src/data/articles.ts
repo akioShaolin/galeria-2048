@@ -8,6 +8,9 @@ export type Article = {
 	image: string;
 	imageFit?: "contain" | "cover";
 	path: string;
+	publishedOn?: string;
+	updatedOn?: string;
+	schemaType?: "Article" | "TechArticle";
 	areas: { label: string; tone: string }[];
 	keywords: string[];
 };
@@ -23,6 +26,8 @@ export const articles: Article[] = [
 		image: "/images/artigos/construcao-espectral/osciloscopio.webp",
 		imageFit: "contain",
 		path: "/artigos/construcao-espectral/",
+		publishedOn: "2026-12-01",
+		updatedOn: "2026-12-02",
 		areas: [
 			{ label: "MATEMÁTICA APLICADA", tone: "matematica-aplicada" },
 			{ label: "ELETRÔNICA", tone: "eletronica" },
@@ -40,6 +45,7 @@ export const articles: Article[] = [
 		description: "Do DS1302 nos primeiros ensaios ao DS1307 integrado ao SolarView: uma introdução a cristais de 32,768 kHz, BCD, registradores, I²C e leitura de datasheets.",
 		image: "/images/artigos/rtc-ds1307/hero.webp",
 		path: "/artigos/rtc-ds1307/",
+		publishedOn: "2026-10-27",
 		areas: [
 			{ label: "ELETRÔNICA", tone: "eletronica" },
 			{ label: "PROGRAMAÇÃO", tone: "programacao" },
@@ -56,6 +62,7 @@ export const articles: Article[] = [
 		description: "Uma solicitação de garantia levou a um conversor USB-RS485 comum, a um sniffer passivo e ao mapeamento experimental de frames, checksum e comandos de uma bateria de motocicleta elétrica.",
 		image: "/images/artigos/greenway-bms-rs485/capa.webp",
 		path: "/artigos/greenway-bms-rs485/",
+		publishedOn: "2026-09-29",
 		areas: [
 			{ label: "ELETRÔNICA", tone: "eletronica" },
 			{ label: "PROGRAMAÇÃO", tone: "programacao" },
@@ -73,6 +80,7 @@ export const articles: Article[] = [
 		description: "Um experimento com Wireshark e USBPcap que transformou movimentos do mouse, teclas e modificadores em bytes observáveis — e mostrou quanto trabalho existe entre capturar e compreender.",
 		image: "/images/artigos/sniffing-usb-wireshark/wireshark-usb-hid-cover.png",
 		path: "/artigos/sniffing-usb-wireshark/",
+		publishedOn: "2026-09-24",
 		areas: [
 			{ label: "PROGRAMAÇÃO", tone: "programacao" },
 			{ label: "EXPERIMENTAÇÃO", tone: "experimentacao" },
@@ -88,6 +96,9 @@ export const articles: Article[] = [
 		description: "Uma ferramenta que entrou no meu trabalho em 2020 e, anos depois, tornou-se também uma comunidade open source para a qual comecei a contribuir.",
 		image: "/images/artigos/sk1-project/sk1-project-logo.png",
 		path: "/artigos/sk1-project/",
+		publishedOn: "2026-09-11",
+		updatedOn: "2026-09-24",
+		schemaType: "Article",
 		areas: [
 			{ label: "PROGRAMAÇÃO", tone: "programacao" },
 			{ label: "EXPERIMENTAÇÃO", tone: "experimentacao" },
@@ -103,6 +114,8 @@ export const articles: Article[] = [
 		description: "Exploração independente do hardware ED100: do mapeamento e primeiro firmware próprio aos testes com LEDs que abriram caminho para projetos posteriores.",
 		image: "/images/artigos/ed100/ed100-hardware.jpg",
 		path: "/artigos/ed100-hardware-rs485/",
+		publishedOn: "2026-08-18",
+		updatedOn: "2026-10-22",
 		areas: [
 			{ label: "ELETRÔNICA", tone: "eletronica" },
 			{ label: "PROGRAMAÇÃO", tone: "programacao" },
@@ -120,6 +133,7 @@ export const articles: Article[] = [
 		description: "Mapeamento independente e reaproveitamento experimental de um datalogger baseado em ESP-07/ESP8266, do primeiro firmware próprio às ferramentas Modbus.",
 		image: "/images/artigos/ubox/ubox-exterior.jpg",
 		path: "/artigos/solarview-ubox/",
+		publishedOn: "2026-08-27",
 		areas: [
 			{ label: "ELETRÔNICA", tone: "eletronica" },
 			{ label: "PROGRAMAÇÃO", tone: "programacao" },

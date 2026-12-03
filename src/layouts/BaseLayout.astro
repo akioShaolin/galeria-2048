@@ -1,5 +1,7 @@
 ---
 import "../styles/global.css";
+import type { Article } from "../data/articles";
+import { buildArticleSchema, serializeArticleSchema } from "../lib/article-bibliography";
 
 interface Props {
 	title: string;
@@ -9,6 +11,7 @@ interface Props {
 	keywords?: string[];
 	noindex?: boolean;
 	omitCanonical?: boolean;
+	article?: Article;
 }
 
 const {
@@ -19,6 +22,7 @@ const {
 	keywords = [],
 	noindex = false,
 	omitCanonical = false,
+	article,
 } = Astro.props;
 
 const canonical = omitCanonical ? undefined : Astro.site ? new URL(Astro.url.pathname, Astro.site) : Astro.url;
@@ -40,6 +44,9 @@ const socialImage = image && Astro.site ? new URL(image, Astro.site) : undefined
 		<meta property="og:description" content={description} />
 		{canonical && <meta property="og:url" content={canonical} />}
 		{socialImage && <meta property="og:image" content={socialImage} />}
+		{article && canonical && (
+			<script is:inline type="application/ld+json" set:html={serializeArticleSchema(buildArticleSchema(article, canonical))} />
+		)}
 
 		<title>{title}</title>
 

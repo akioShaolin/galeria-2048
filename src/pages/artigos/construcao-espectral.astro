@@ -3,6 +3,8 @@ import { existsSync } from "node:fs";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import SiteHeader from "../../components/SiteHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
+import ArticleByline from "../../components/ArticleByline.astro";
+import ArticleCitation from "../../components/ArticleCitation.astro";
 import Tag from "../../components/Tag.astro";
 import EditorialImage from "../../components/EditorialImage.astro";
 import ImageLightbox from "../../components/ImageLightbox.astro";
@@ -43,7 +45,7 @@ const periods = [
 ];
 ---
 
-<BaseLayout title={`${article.title} | Galeria -2048`} description={article.description} image={article.image} type="article" keywords={article.keywords}>
+<BaseLayout {article} title={`${article.title} | Galeria -2048`} description={article.description} image={article.image} type="article" keywords={article.keywords}>
 	<SiteHeader accent="var(--matematica-aplicada)" />
 	<script is:inline>document.documentElement.setAttribute("data-spectral-js", "");</script>
 	<main class="container spectral-article" data-spectral-article>
@@ -53,6 +55,7 @@ const periods = [
 				<p class="signal">[ {article.label} ]</p>
 				<h1>{article.title}</h1>
 				<p class="subtitle">{article.description}</p>
+				<ArticleByline {article} />
 				<div class="tags">{article.areas.map(({label,tone}) => <Tag {label} {tone} />)}</div>
 			</div>
 			<div class="cover">
@@ -298,6 +301,7 @@ const periods = [
 			</div>
 		</section>
 
+		<ArticleCitation {article} />
 		<SpectralDock />
 	</main>
 	<ImageLightbox />

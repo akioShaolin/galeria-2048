@@ -22,3 +22,18 @@ e metadados. Diferencie registro histórico, ilustração e arquivo derivado na
 legenda quando a distinção mudar a leitura. Não use caminhos de máquinas
 locais em exemplos. Para páginas autônomas, siga o fluxo específico do
 projeto, quando houver; o HTML exportado não substitui a rota editorial.
+
+## Datas e referências dos artigos
+
+Em [articles.ts](../src/data/articles.ts), use `publishedOn` para a estreia
+pública e `updatedOn` para a revisão editorial ou técnica mais recente que
+alterou o conteúdo. Ambas usam `AAAA-MM-DD` no calendário de São Paulo.
+O histórico do Git identifica o que mudou; o registro de publicação ajuda
+a determinar quando essa versão ficou pública. Mudanças de navegação,
+estilo ou infraestrutura não alteram essas datas. Na falta de confirmação,
+deixe o campo ausente.
+
+O cadastro é a fonte da linha de autoria, do JSON-LD e da referência
+bibliográfica em estilo ABNT. A data de acesso é calculada no navegador,
+no relógio local do leitor, e atualizada ao copiar. Quando não há data de
+publicação, a referência sinaliza `[s. d.]` sem estimar uma data histórica.

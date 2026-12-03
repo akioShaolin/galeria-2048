@@ -1,0 +1,31 @@
+---
+import type { Article } from "../data/articles";
+import { articleAuthorName, articleAuthorPath, formatArticleDate } from "../lib/article-bibliography";
+
+interface Props { article: Article }
+const { article: { publishedOn, updatedOn } } = Astro.props;
+---
+
+<p class="article-byline">
+	<span>Por <a href={articleAuthorPath}>{articleAuthorName}</a></span>
+	{publishedOn && <span>Publicado em <time datetime={publishedOn}>{formatArticleDate(publishedOn)}</time></span>}
+	{updatedOn && <span>Atualizado em <time datetime={updatedOn}>{formatArticleDate(updatedOn)}</time></span>}
+</p>
+
+<style>
+	.article-byline {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 1.1rem;
+		margin: 0.9rem 0 1.1rem;
+		color: var(--muted);
+		font: 0.875rem/1.5 'Courier New', Courier, monospace;
+	}
+	.article-byline a {
+		color: var(--text);
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+	.article-byline a:hover { color: var(--programacao); }
+	.article-byline a:focus-visible { outline: 2px solid var(--programacao); outline-offset: 3px; }
+</style>

@@ -2,6 +2,8 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import SiteHeader from "../../components/SiteHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
+import ArticleByline from "../../components/ArticleByline.astro";
+import ArticleCitation from "../../components/ArticleCitation.astro";
 import Tag from "../../components/Tag.astro";
 import StatusGrid from "../../components/StatusGrid.astro";
 import EditorialImage from "../../components/EditorialImage.astro";
@@ -89,6 +91,7 @@ uint8_t readRtcRam(uint8_t offset) {
 ---
 
 <BaseLayout
+	{article}
 	title="RTC — um relógio que não esquece | Galeria -2048"
 	description={article.description}
 	image={article.image}
@@ -103,6 +106,7 @@ uint8_t readRtcRam(uint8_t offset) {
 					<div class="eyebrow">[ ARTIGO / FUNDAMENTOS DE ELETRÔNICA ]</div>
 					<h1>RTC <span>UM RELÓGIO QUE NÃO ESQUECE</span></h1>
 					<p class="lead">O DS1307Z como guia para entender cristais, registradores, BCD e I²C — em uma trajetória que começou com módulos DS1302, passou pela bancada com Arduino e reapareceu dentro de hardware embarcado.</p>
+					<ArticleByline {article} />
 					<div class="tags">{article.areas.map(({ label, tone }) => <Tag label={label} tone={tone} />)}</div>
 					<div class="article-status"><StatusGrid items={status} /></div>
 					<EditorialImage
@@ -293,6 +297,7 @@ uint8_t readRtcRam(uint8_t offset) {
 					</div>
 				</div>
 			</section>
+			<div class="container"><ArticleCitation {article} /></div>
 		</article>
 
 		<LineageGraph currentId="rtc-ds1307" />

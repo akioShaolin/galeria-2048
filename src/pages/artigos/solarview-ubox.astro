@@ -2,6 +2,8 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import SiteHeader from "../../components/SiteHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
+import ArticleByline from "../../components/ArticleByline.astro";
+import ArticleCitation from "../../components/ArticleCitation.astro";
 import Tag from "../../components/Tag.astro";
 import StatusGrid from "../../components/StatusGrid.astro";
 import EditorialImage from "../../components/EditorialImage.astro";
@@ -35,6 +37,7 @@ const status = [
 ---
 
 <BaseLayout
+	{article}
 	title="SolarView uBox — do primeiro LED ao Modbus | Galeria -2048"
 	description={article.description}
 	image={article.image}
@@ -165,6 +168,7 @@ const status = [
 					<div class="eyebrow">[ ARTIGO / REFERÊNCIA TÉCNICA ]</div>
 					<h1>SOLARVIEW UBOX <span>DO PRIMEIRO LED AO MODBUS</span></h1>
 					<p class="lead">Um datalogger usado por anos em campo voltou à bancada como plataforma para aprender firmware, barramentos e comunicação industrial.</p>
+					<ArticleByline {article} />
 					<div class="tags">{article.areas.map(({ label, tone }) => <Tag label={label} tone={tone} />)}</div>
 					<div class="article-status"><StatusGrid items={status} /></div>
 					<EditorialImage src="/images/artigos/ubox/ubox-exterior.jpg" alt="Gabinete preto do datalogger SolarView uBox" caption="O SolarView uBox em seu gabinete original, antes de voltar à bancada como plataforma de experimentação." fit="contain" eager />
@@ -324,6 +328,7 @@ const status = [
 			<section class="closing">
 				<div class="container"><p>Primeiro, <span>um LED</span>. Depois, um barramento inteiro para compreender.</p></div>
 			</section>
+			<div class="container"><ArticleCitation {article} /></div>
 			<LineageGraph currentId={article.id} />
 		</article>
 	</main>

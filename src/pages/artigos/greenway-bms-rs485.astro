@@ -2,6 +2,8 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import SiteHeader from "../../components/SiteHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
+import ArticleByline from "../../components/ArticleByline.astro";
+import ArticleCitation from "../../components/ArticleCitation.astro";
 import Tag from "../../components/Tag.astro";
 import EditorialImage from "../../components/EditorialImage.astro";
 import ImageLightbox from "../../components/ImageLightbox.astro";
@@ -43,13 +45,14 @@ const commands = [
 ];
 ---
 
-<BaseLayout title="Entre o Greenway e o BMS: engenharia reversa parcial RS485 | Galeria -2048" description={article.description} image={article.image} type="article" keywords={article.keywords}>
+<BaseLayout {article} title="Entre o Greenway e o BMS: engenharia reversa parcial RS485 | Galeria -2048" description={article.description} image={article.image} type="article" keywords={article.keywords}>
 	<SiteHeader accent="var(--programacao)" />
 	<main><article>
 		<div class="container"><header class="hero">
 			<div class="eyebrow">[ {article.label} / {article.code} ]</div>
 			<h1>ENTRE O GREENWAY<br /><span>E O BMS</span></h1>
 			<p class="lead">{article.description}</p>
+			<ArticleByline {article} />
 			<div class="tags">{article.areas.map(({ label, tone }) => <Tag label={label} tone={tone} />)}</div>
 			<div class="meta">
 				<div><span>REGISTRO</span><strong>29 / 09 / 2026</strong></div>
@@ -162,6 +165,7 @@ const commands = [
 		</div></div></section>
 
 		<section class="closing"><div class="signal">[ CHECKPOINT / MAPEAMENTO PARCIAL ]</div><h2>O protocolo não foi “quebrado”. Ele começou a ser entendido.</h2><p>O trabalho avançou porque cada interpretação permaneceu ligada a uma evidência: um frame, um cálculo, um valor simultâneo na GUI ou um teste controlado. A parte mais valiosa não foi produzir uma tabela pronta, mas registrar o caminho entre hipótese, captura, correlação e validação.</p></section>
+		<div class="container"><ArticleCitation {article} /></div>
 	</article></main>
 	<ImageLightbox />
 	<SiteFooter rightText="ARTIGO / RS485 / BMS" />

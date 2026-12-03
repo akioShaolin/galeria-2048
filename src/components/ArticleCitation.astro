@@ -1,0 +1,86 @@
+---
+import type { Article } from "../data/articles";
+import { articleCitationSource, citationAuthor } from "../lib/article-bibliography";
+
+interface Props { article: Article }
+const { article } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url).href;
+---
+
+<section class="article-citation" data-article-citation aria-labelledby="article-citation-title">
+	<h2 id="article-citation-title">Como citar este artigo</h2>
+	<p class="reference" data-reference>{citationAuthor}. <strong>{article.title}</strong>. {articleCitationSource(article.publishedOn)} Disponível em: <a href={canonical}>{canonical}</a>.<span data-access-date></span></p>
+	<button type="button" data-copy-reference hidden>Copiar referência</button>
+	<span class="copy-feedback" data-copy-feedback role="status"></span>
+</section>
+
+<script>
+	import { formatAccessDate } from "../lib/article-bibliography";
+
+	for (const citation of document.querySelectorAll("[data-article-citation]")) {
+		const reference = citation.querySelector<HTMLElement>("[data-reference]");
+		const access = citation.querySelector<HTMLElement>("[data-access-date]");
+		const button = citation.querySelector<HTMLButtonElement>("[data-copy-reference]");
+		const feedback = citation.querySelector<HTMLElement>("[data-copy-feedback]");
+		if (!reference || !access || !button || !feedback) continue;
+
+		const refreshAccessDate = () => { access.textContent = ` Acesso em: ${formatAccessDate(new Date())}.`; };
+		refreshAccessDate();
+		button.hidden = false;
+
+		button.addEventListener("click", async () => {
+			refreshAccessDate();
+			feedback.textContent = "";
+			try {
+				await navigator.clipboard.writeText((reference.textContent ?? "").replace(/\s+/g, " ").trim());
+				feedback.textContent = "Referência copiada.";
+			} catch {
+				const selection = window.getSelection();
+				if (selection) {
+					const range = document.createRange();
+					range.selectNodeContents(reference);
+					selection.removeAllRanges();
+					selection.addRange(range);
+				}
+				feedback.textContent = selection ? "Referência selecionada. Use o comando de copiar do navegador." : "Não foi possível copiar automaticamente. Selecione o texto da referência para copiá-lo.";
+			}
+		});
+	}
+</script>
+
+<style>
+	.article-citation {
+		max-width: 760px;
+		margin: 2.75rem 0 3.5rem;
+		border-block-start: 1px solid var(--line);
+		padding-block-start: 1.25rem;
+	}
+	.article-citation h2 {
+		margin: 0 0 0.65rem;
+		font: 700 1.2rem/1.3 Arial, Helvetica, sans-serif;
+	}
+	.reference {
+		margin: 0 0 0.85rem;
+		color: var(--muted);
+		font: 1rem/1.65 Georgia, 'Times New Roman', serif;
+		overflow-wrap: anywhere;
+	}
+	.reference strong { color: var(--text); }
+	.reference a { color: var(--programacao); text-decoration: underline; }
+	.article-citation button {
+		border: 1px solid var(--line);
+		background: var(--surface);
+		color: var(--text);
+		cursor: pointer;
+		padding: 0.55rem 0.75rem;
+		font: 0.875rem/1.4 'Courier New', Courier, monospace;
+	}
+	.article-citation button:hover { border-color: var(--programacao); }
+	.article-citation :is(a, button):focus-visible { outline: 2px solid var(--programacao); outline-offset: 3px; }
+	.copy-feedback {
+		display: block;
+		color: var(--muted);
+		font-size: 0.875rem;
+	}
+	.copy-feedback:not(:empty) { margin-block-start: 0.6rem; }
+</style>
