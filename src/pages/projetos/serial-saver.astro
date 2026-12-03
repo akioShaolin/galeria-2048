@@ -1,0 +1,322 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import SiteHeader from "../../components/SiteHeader.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
+import StatusGrid from "../../components/StatusGrid.astro";
+import Tag from "../../components/Tag.astro";
+import EditorialImage from "../../components/EditorialImage.astro";
+import ImageLightbox from "../../components/ImageLightbox.astro";
+import { getProject } from "../../data/projects";
+
+const project = getProject("serial-saver");
+if (!project?.page || !project.repository) throw new Error("Dados do SERIAL SAVER não encontrados.");
+const page = project.page;
+const repository = project.repository;
+const repoFile = (path: string) => `${repository}/blob/main/${path}`;
+const eepromPhoto = "/images/serial-saver/solarview-eeprom-bancada.webp";
+const inverterPhoto = "/images/serial-saver/weg-siw400g-bancada.webp";
+const resources = [
+	{ label: "GUIA DE USO", path: "README.md" },
+	{ label: "HISTÓRICO DOS ENSAIOS", path: "docs/history.md" },
+	{ label: "LICENÇA MIT", path: "LICENSE" },
+];
+const reactiveSteps = [
+	{ before: "00 00", after: "00 64", decimal: "0 → 100", settings: "0 → 10" },
+	{ before: "00 64", after: "00 C8", decimal: "100 → 200", settings: "10 → 20" },
+	{ before: "00 C8", after: "02 58", decimal: "200 → 600", settings: "20 → 60" },
+];
+const fc17Request = "02 17 C3 4F 00 09 C3 4F 00 0A 14 00 00 00 55 03 E8 00 00 00 55 00 CF 03 E8 00 55 00 1E 00 00 DA FC".split(" ");
+const fc17RequestWords = [
+	"Possível campo do controle em malha fechada.",
+	"Possível campo de bits dos modos de controle reativo.",
+	"Possível referência de fator de potência: 1000 seria 1,000 com escala 0,001.",
+	"Correlacionado com o ajuste de potência reativa fixa. Foi esta word que acompanhou as mudanças da tabela anterior.",
+	"Significado desconhecido.",
+	"Significado desconhecido.",
+	"Significado desconhecido.",
+	"Significado desconhecido.",
+	"Significado desconhecido.",
+	"Significado desconhecido.",
+];
+const fc17RequestRows = [
+ 	{ first: 1, last: 1, field: "Endereço do escravo", note: "ID 2 neste barramento"},
+ 	{ first: 2, last: 2, field: "Função", note: "FC17 (23 em decimal)."},
+ 	{ first: 3, last: 4, field: "Registrador de leitura", note: "0xC34F (49999 em decimal)"},
+ 	{ first: 5, last: 6, field: "Contagem de regs de leitura", note: "0x0009 (9 regs)"},
+ 	{ first: 7, last: 8, field: "Registrador de escrita", note: "0xC34F (49999 em decimal)"},
+ 	{ first: 9, last: 10, field: "Contagem de regs de escrita", note: "0x000A (10 regs)"},
+	{ first: 11, last: 11, field: "Contagem de bytes do payload", note: "0x0014 (20 bytes ou 10 words)"},
+	...fc17RequestWords.map((note, index) => {
+		const first = 12 + index * 2;
+		return { first, last: first + 1, field: `W${index + 1}`, note };
+	}),
+	{ first: 32, last: 33, field: "CRC-16/Modbus", note: "CRC 0xFCDA; byte baixo primeiro."},
+];
+
+const fc17Reply = "02 17 12 18 00 02 46 00 00 02 5F 02 4B 00 00 03 E8 00 3B A4 84 73 F3".split(" ");
+const fc17ReplyWords = [
+	"Significado desconhecido.",
+	"Possível Potência ativa: 582 no quadro, ou 58,2 kW se cada unidade valer 0,1 kW.",
+	"Possível Potência reativa fixa, testado em outros ciclos",
+	"Possível Potência no lado CC: 607 no quadro, ou 60,7 kW na escala proposta.",
+	"Possível Potência aparente: 587 no quadro, ou 58,7 kVA na escala proposta.",
+	"Significado desconhecido.",
+	"Significado desconhecido.",
+	"Significado desconhecido isoladamente; pode ser a word alta de um valor de 32 bits com W9.",
+	"Candidato a energia gerada total; pode ser a word baixa, em conjunto com W8.",
+];
+const fc17ReplyRows = [
+	{ first: 1, last: 1, field: "Endereço do escravo", note: "ID 2 neste barramento." },
+	{ first: 2, last: 2, field: "Função", note: "Resposta normal à função 0x17 (23 em decimal)." },
+	{ first: 3, last: 3, field: "Contagem", note: "0x12 = 18 bytes de dados, ou nove registradores." },
+	...fc17ReplyWords.map((note, index) => {
+		const first = 4 + index * 2;
+		return { first, last: first + 1, field: `W${index + 1}`, note };
+	}),
+	{ first: 22, last: 23, field: "CRC-16/Modbus", note: "CRC 0xF373; byte baixo primeiro." },
+];
+const related = ["sniffer-rs485", "modbus-reader-writer", "tr-serial-proxy"]
+	.map(id => getProject(id))
+	.flatMap(item => item?.path ? [{ title: item.title, path: item.path }] : []);
+---
+
+<BaseLayout title={`${project.title} | Galeria -2048`} description={project.description} image={project.image} keywords={project.keywords} type="article">
+	<SiteHeader accent="var(--programacao)" />
+	<main class="container serial-page">
+		<header class="hero">
+			<p class="signal">{[project.type, project.number, page.code].filter(Boolean).join(" / ")}</p>
+			<h1>{project.title}</h1>
+			<p class="subtitle">{page.subtitle}</p>
+			<div class="tags">{project.categories.map(({ label, tone }) => <Tag {label} {tone} />)}</div>
+			<div class="status"><StatusGrid items={page.status} /></div>
+			<a class="resource" href={repository} target="_blank" rel="noopener noreferrer">{project.title} NO GITHUB ↗</a>
+			<EditorialImage
+				src={project.image}
+				alt="Capa do SERIAL SAVER com código Python para listar e selecionar portas seriais, ao lado de uma ilustração de terminal."
+				caption="Arte de capa do SERIAL SAVER: à esquerda, o código de seleção da porta serial; à direita, uma representação do terminal."
+				fit="contain"
+				eager
+			/>
+		</header>
+
+		<section class="chapter" aria-labelledby="rolagem">
+			<p class="signal">01 / O TEXTO NÃO PARAVA</p>
+			<div class="prose">
+				<h2 id="rolagem">Ver o quadro era uma coisa. Guardar era outra.</h2>
+				<p>No começo da minha experiência com Modbus RTU, trabalhando com energia solar, eu tinha dificuldade de ligar o que aparecia na tela ao que acontecia nos equipamentos. Eu via os bytes, mas ainda não sabia dizer o que um inversor estava pedindo nem qual parte era a resposta do outro.</p>
+				<p>Foi com o <a href="/projetos/sniffer-rs485/">RS485 Sniffer</a> que comecei a ver que não tinha mágica: eram sinais elétricos no fio, codificando um protocolo. O firmware imprimia os bytes em hexadecimal no monitor serial da Arduino IDE. Só que, na hora de guardar uma janela de dados, as linhas continuavam rolando. Se eu subisse para procurar o começo da mensagem, a parte que saía da tela podia sair da seleção também. Eu conseguia ver a conversa, mas perdia justamente o trecho que queria entender.</p>
+			</div>
+		</section>
+
+		<section class="chapter" aria-labelledby="usb">
+			<p class="signal">02 / DA SERIAL AO ARQUIVO</p>
+			<div class="prose">
+				<h2 id="usb">O adaptador já estava na bancada.</h2>
+				<p>Eu já usava um adaptador USB–TTL com FT232 para gravar o ESP8266 de um <a href="/artigos/solarview-ubox/">SolarView uBox</a> e me comunicar com ele. Será que dava para aproveitar o mesmo adaptador para guardar a saída? Já existiam programas para fazer isso, mas eu não tinha privilégios de administrador na máquina de trabalho. Pedi ajuda a uma IA para montar um <a href={repoFile("serial_saver.py")} target="_blank" rel="noopener noreferrer">script em Python com <code>pySerial</code> ↗</a>.</p>
+				<p>No uBox 2.0, a UART0 do ESP já estava reservada para o Modbus. Só tinha mais um pino livre, o GPIO14, então usei uma serial por software e fiz dele o TX, o pino de transmissão. Por ali, o ESP só enviava texto; o adaptador levava esse texto ao computador. Era uma saída separada do barramento RS485 que eu estava escutando.</p>
+				<p>No script, eu escolhia a porta COM, a taxa de transmissão e o tempo de espera da leitura. Se a porta já estivesse aberta no monitor da Arduino IDE, eu tinha de fechá-lo. Não havia mais uma tela rolando: eram os LEDs do adaptador piscando que me diziam que havia comunicação. Com <code>show</code>, eu espiava o fim do que estava na memória. Com <code>save</code>, guardava tudo o que o script tinha acumulado e abria o arquivo depois. Agora eu podia voltar à primeira linha sem perder a última.</p>
+			</div>
+		</section>
+
+		<section class="chapter" aria-labelledby="memoria">
+			<p class="signal">03 / O QUE ESTAVA NA MEMÓRIA</p>
+			<div class="prose">
+				<h2 id="memoria">O que o SolarView ainda tinha guardado?</h2>
+				<p>A primeira vez que usei o SERIAL SAVER foi para guardar uma leitura que nem vinha do RS485. O SolarView já tinha trabalhado como datalogger, e fiquei curioso para saber o que ainda restava daquela época. Na placa havia uma EEPROM marcada <code>24M02RD</code>, ligada ao barramento I²C. Usei o firmware de leitura para imprimir o conteúdo, 16 bytes por linha, enquanto o script guardava o texto.</p>
+				<EditorialImage src={eepromPhoto} alt="SolarView aberto na bancada, com os cabos conectados e a EEPROM circulada em vermelho." caption="O SolarView aberto na bancada. O círculo vermelho marca a EEPROM que eu queria ler." fit="contain" variant="detail" />
+				<p>O chip tem <strong>2 Mbit, ou 256 KiB</strong>, e eu tinha anotado oito endereços I²C que respondiam: <code>0x50–0x53</code> e <code>0x58–0x5B</code>. Na época, dividi a capacidade por oito. Mesmo naquela conta, 32 KiB por endereço já dariam 2.048 linhas, e eu tinha em mente uma janela de cerca de mil linhas no monitor. Os arquivos que guardei chegaram a <strong>4.096 linhas por leitura</strong>. Dava para ver por que tentar copiar tudo na tela não era uma boa saída.</p>
+				<p>Em sete arquivos, do começo ao fim, só apareciam <code>00</code> ou <code>FF</code>. Eu pensei que fossem regiões que não tinham sido usadas. Para a minha surpresa, o arquivo de <code>0x50</code> era diferente: havia linhas e mais linhas com valores variados. Pareciam vestígios do tempo em que a placa ainda registrava geração.</p>
+				<figure class="evidence">
+					<pre><code>0x51 · 0000  FF FF FF FF FF FF FF FF …
+0x50 · 0010  00 00 00 00 00 00 00 00 …</code></pre>
+					<figcaption>Oito bytes reais de cada linha. Em <code>0x50</code>, a linha <code>0000</code> já tinha oito zeros e oito bytes de outros valores.</figcaption>
+				</figure>
+				<p>Olhando hoje para o <a href="https://www.st.com/resource/en/datasheet/m24m02-dr.pdf#page=9" target="_blank" rel="noopener noreferrer">datasheet ↗</a>, vejo o que aquela conta misturava: os quatro primeiros endereços selecionam partes da matriz de memória; o segundo grupo seleciona a página de identificação. Oito endereços respondendo não queriam dizer oito blocos independentes. Já o <a href={repoFile("experiments/eeprom-interpreter/interpretador.py")} target="_blank" rel="noopener noreferrer">interpretador experimental ↗</a> foi uma tentativa de dar sentido ao que encontrei em <code>0x50</code>. Dava para agrupar os bytes e procurar padrões, mas entender a organização dos registros ficou para outra investigação.</p>
+			</div>
+		</section>
+
+		<section class="chapter" aria-labelledby="comparar">
+			<p class="signal">04 / REVER A CONVERSA</p>
+			<div class="prose">
+				<h2 id="comparar">Se eu mudasse uma coisa, qual parte do quadro mudava?</h2>
+				<p>Na EEPROM, eu queria descobrir o que tinha ficado guardado. No barramento dos inversores WEG SIW400G T100 W0 em modo paralelo, eu queria entender o que eles estavam dizendo uns aos outros. Um deles controlava a limitação de exportação: consultava o próprio medidor por uma porta e conversava com os outros inversores por um canal RS485 reservado. Foi nesse canal que liguei o sniffer, não na porta usada com o mapa Modbus público.</p>
+				<p>No ensaio sem escravo conectado, o mestre já repetia a requisição. Quando liguei o outro inversor, começaram a aparecer sequências diferentes no meio do fluxo. A repetição, mesmo sem resposta, me deu a primeira pista de que havia uma troca cíclica prevista pelo mestre. Com ajuda de uma IA, fui separando as mensagens para comparar o que ele enviava com o que voltava.</p>
+				<EditorialImage src={inverterPhoto} alt="Inversor WEG SIW400G T100 W0 visto de frente, com os cabos e eletrodutos visíveis." caption="Um dos WEG SIW400G T100 W0 usados na comparação do tráfego entre inversores em paralelo." fit="contain" variant="detail" />
+				<p>Uma das coisas que eu não reconhecia era aquele <code>17</code> que aparecia tantas vezes. Pela <a href="https://www.modbus.org/file/secure/modbusprotocolspecification.pdf#page=38" target="_blank" rel="noopener noreferrer">especificação do Modbus ↗</a>, entendi que <code>0x17</code> (23 em decimal) é uma função padrão: primeiro escreve, depois lê registradores na mesma transação. Nos quadros que eu estava comparando, o mestre mandava escrever dez e pedia a leitura de nove, começando no mesmo endereço. O bloco não aparecia no mapa público que eu consultava; o uso daquela função no canal reservado era uma pista sobre a coordenação entre os inversores, não um mapa dos campos.</p>
+				<p>Juntar dois bytes e converter para decimal me dava um número, mas ainda não me dizia o que significava. Para avançar, mudei o ajuste de potência reativa direto no inversor e comparei o que tinha passado antes e depois.</p>
+				<EditorialImage
+					src="/images/serial-saver/parametros-inversor-weg.webp"
+					alt="Tela de ajustes do inversor WEG, com campos de limite de potência, potência reativa e fator de potência."
+					caption="Era nessa tela que eu alterava os parâmetros do inversor. Depois, voltava ao dump para ver quais bytes tinham mudado."
+					fit="contain"
+					variant="portrait"
+				/>
+				<div class="evidence">
+					<table>
+						<caption>Ensaios de potência reativa · antes e depois no mesmo arquivo</caption>
+						<thead><tr><th scope="col">Ajuste</th><th scope="col">Antes</th><th scope="col">Depois</th><th scope="col">Em decimal</th></tr></thead>
+						<tbody>
+							{reactiveSteps.map(({ settings, before, after, decimal }) => (
+								<tr><th scope="row">{settings}</th><td><code>{before}</code></td><td><mark><code>{after}</code></mark></td><td>{decimal}</td></tr>
+							))}
+						</tbody>
+					</table>
+					<p>Recortes de requisições com CRC válido. Nesses pares, a word anterior era <code>03 E8</code> e a seguinte, <code>00 55</code>.</p>
+				</div>
+				<p>Quando passei o ajuste de 10 para 20, aqueles dois bytes passaram de 100 para 200. Com o ajuste em 60, apareceu 600. Na word escrita pelo mestre, a correlação era de dez para um nesses ensaios. O mais curioso veio ao desabilitar o ajuste: uma word vizinha mudou, mas <code>02 58</code> continuou lá. Fiquei com a hipótese de que uma coisa era o valor de referência e outra, se o ajuste estava habilitado. Ainda faltava descobrir qual campo ou bit indicava esse estado.</p>
+				<h3>O que o mestre enviava</h3>
+				<p>Separei um frame no pedido, diferenciei o cabeçalho e numerei as words pela ordem no quadro: W1 é a primeira. Esse pedido ia para o escravo 2, tinha 20 bytes de escrita e pedia nove registradores de volta. O endereço inicial era o mesmo para leitura e escrita. A comparação com os ajustes deu uma pista clara sobre W3 e W4; para as outras words, ainda tenho hipóteses ou perguntas em aberto.</p>
+				<figure class="evidence fc17-request">
+					<pre><code>{fc17Request.join(" ")}</code></pre>
+					<figcaption>Requisição FC17 completa, com 33 bytes e CRC conferido.</figcaption>
+				</figure>
+				<div class="evidence">
+					<details open>
+						<summary>Requisição FC17, por campo e registrador</summary>
+						<table>
+							<caption>Envio do mestre · words selecionadas</caption>
+							<thead><tr><th scope="col">Bytes</th><th scope="col">Hex</th><th scope="col">Interpretação</th></tr></thead>
+							<tbody>
+								{fc17RequestRows.map(({ first, last, field, note }) => (
+									<tr>
+										<th scope="row">{first === last ? first : `${first}–${last}`}</th>
+										<td class="wire-bytes"><code>{fc17Request.slice(first - 1, last).join(" ")}</code></td>
+										<td><strong>{field}.</strong> {note}</td>
+									</tr>								))}
+							</tbody>
+						</table>
+					</details>
+				</div>
+
+				<h3>O que o escravo devolvia</h3>
+				<p>Encontrei esta resposta logo depois daquele pedido, em vários ciclos. Os dois CRCs conferem. O <code>12</code> do cabeçalho indica 18 bytes de dados, exatamente os nove registradores que o mestre tinha pedido para ler. Aqui W1 a W9 indicam a ordem na <strong>resposta</strong>, não o significado da mesma posição no envio.</p>
+				<figure class="evidence fc17-reply">
+					<pre><code>{fc17Reply.join(" ")}</code></pre>
+					<figcaption>Resposta FC17 completa, com 23 bytes e CRC conferido.</figcaption>
+				</figure>
+				<div class="evidence">
+					<details open>
+						<summary>Resposta FC17, por campo e registrador</summary>
+						<table>
+							<caption>23 bytes no fio. Cada registrador ocupa uma linha, na ordem da leitura.</caption>
+							<thead><tr><th scope="col">Bytes</th><th scope="col">Hex</th><th scope="col">O que dá para ler</th></tr></thead>
+							<tbody>
+								{fc17ReplyRows.map(({ first, last, field, note }) => (
+									<tr>
+										<th scope="row">{first === last ? first : `${first}–${last}`}</th>
+										<td class="wire-bytes"><code>{fc17Reply.slice(first - 1, last).join(" ")}</code></td>
+										<td><strong>{field}.</strong> {note}</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</details>
+				</div>
+				<p>Se W2 e W5 forem potência ativa e aparente na mesma escala, a conta <code>582 ÷ 587 ≈ 0,9915</code> dá um fator de potência próximo de 1. Isso combina com a hipótese, mas não identifica os campos por si só. Outra possibilidade é que W8 e W9 formem um valor de 32 bits: com W8 na parte alta, <code>00 3B A4 84</code> dá <strong>3.908.740</strong>. Pode ser um contador de energia acumulada; o tamanho do campo, a unidade e a escala ainda precisam de confirmação.</p>
+				<p>O que mais me intrigou foi o contraste entre os dois lados. A função escreve antes de ler e os endereços iniciais coincidiam. Se as duas operações acessassem a mesma memória sem nenhum tratamento, seria de esperar que as nove posições em comum voltassem com os valores recém-escritos. Não foi o que apareceu: W1 saiu como <code>00 00</code> e voltou como <code>18 00</code>. A hipótese que ficou foi a de uma troca de comandos de um lado e estados ou medições do outro; os quadros mostram a diferença, não como a WEG implementou essa lógica.</p>
+				<p>Fiz também ensaios de limitação de potência ativa. O campo que eu tinha acompanhado no teste de reativo ficou igual nos ajustes de 50% e 7%, então não era por ali que eu ia entender aquela mudança. Entre esses testes, acrescentei marcações de tempo ao sniffer. A partir daí, o SERIAL SAVER guardava as mensagens junto com o tempo que o próprio sniffer imprimia.</p>
+			</div>
+		</section>
+
+		<section class="chapter" aria-labelledby="medidor">
+			<p class="signal">05 / O MAPA DO MEDIDOR</p>
+			<div class="prose">
+				<h2 id="medidor">O DTSU666 respondia, mas o endereço não estava no meu mapa.</h2>
+				<p>Olhei também o outro canal RS485 desses mesmos inversores: o que ligava o controlador ao medidor DTSU666. Achei que seria mais fácil seguir a conversa com o mapa de registradores em mãos. O protocolo era o mesmo, mas alguns endereços que o inversor consultava não apareciam na documentação que eu estava usando.</p>
+				<p>Voltei a comparar o que via na tela com o que tinha gravado. Dessa vez, minha referência eram as grandezas que apareciam no portal de monitoramento: eu agrupava os bytes, testava conversões e procurava valores que variassem juntos. Uma leitura que me chamou a atenção foi a do endereço <code>0x002B</code>:</p>
+				<figure class="evidence">
+					<pre><code>Pedido    … 03 00 2B 00 01 …
+Resposta  … 03 02 <mark>53 48</mark> …</code></pre>
+					<figcaption>Fragmentos de uma consulta e sua resposta, com CRC conferido. O pedido lê um registrador em <code>0x002B</code>; os dois bytes destacados são o valor devolvido.</figcaption>
+				</figure>
+				<p>No conjunto compatível que eu estava observando, voltava <code>0x5348</code>. Na comparação com outros DTSU666, anotei <code>0x0000</code>. Fiquei curioso com a coincidência: existe uma função Modbus <code>0x2B</code> que pode ser usada na identificação de dispositivos. Só que, no quadro que eu tinha na mão, <code>03</code> era a função, e <code>00 2B</code>, o endereço.</p>
+				<p>Nem tudo que eu guardei desse medidor veio do sniffer. Em outros ensaios, usei uma das primeiras versões do <a href="/projetos/modbus-reader-writer/">Modbus Reader / Writer</a> para mandar as consultas. Às vezes eu queria ouvir a pergunta que o inversor fazia; em outras, queria fazer a minha. No repositório, deixei <a href={repoFile("examples/leituras-historicas.md")} target="_blank" rel="noopener noreferrer">recortes das capturas reais ↗</a>, com essa distinção indicada nos arquivos.</p>
+			</div>
+		</section>
+
+		<section class="chapter" aria-labelledby="campo">
+			<p class="signal">06 / FORA DA BANCADA</p>
+			<div class="prose">
+				<h2 id="campo">No campo, eu queria saber se a conversa chegava do outro lado.</h2>
+				<p>Levei o SERIAL SAVER e o sniffer a uma visita de campo. Dessa vez, o objetivo era resolver um problema. Antes de tentar interpretar qualquer byte, eu precisava saber se havia comunicação: os equipamentos estavam a quilômetros uns dos outros, com conversores entre RS485 e fibra óptica nas pontas. O controlador tinha quatro canais: um para o medidor, um que estava inativo, um para o grupo de inversores no solo e outro para os híbridos, que usavam um protocolo proprietário.</p>
+				<EditorialImage
+					src="/images/serial-saver/serial-saver-no-campo.webp"
+					alt="Sala com equipamentos nas laterais e um notebook aberto sobre um quadro elétrico ao fundo."
+					caption="A montagem durante a visita de campo, quando levei o SERIAL SAVER e o sniffer para verificar se as mensagens chegavam do outro lado."
+					fit="contain"
+					variant="portrait"
+				/>
+				<p>No canal do medidor, dava para separar as consultas curtas das respostas mais longas. Nos inversores do solo, o tamanho dos quadros variava mais, mas ainda dava para reconhecer pedidos e respostas Modbus. Nos híbridos, eu via blocos bem maiores e não reconhecia o mesmo tipo de comando. Foi uma das coisas que me chamaram a atenção: num canal o controlador perguntava o tempo todo; em outro eu via dados chegando, mas a conversa não seguia o mesmo padrão.</p>
+				<p>Algumas mensagens chegavam, outras ficavam sem resposta até o tempo de espera se esgotar, e algumas traziam dados estranhos. Uma das recomendações da visita foi conferir os resistores de terminação de 120 Ω nas extremidades dos trechos RS485. De quebra, voltei com material de um controlador, de inversores e de medidores para estudar. Foi muito legal perceber diferenças que eu não esperava numa visita que nem tinha começado como pesquisa.</p>
+			</div>
+		</section>
+
+		<section class="chapter" aria-labelledby="depois">
+			<p class="signal">07 / O QUE FICOU</p>
+			<div class="prose">
+				<h2 id="depois">Guardar a saída me deu tempo para entender o que eu estava vendo.</h2>
+				<p>Eu ainda não tinha o hábito de versionar. Fazia uma melhoria, sobrescrevia o arquivo e seguia usando. Por isso algumas versões se perderam: o nome com data e hora, por exemplo, só entrou depois. Também cheguei a abrir capturas antigas para acrescentar anotações. Nem sempre a data de modificação diz quando fiz a captura.</p>
+				<p>O que ficou foi uma mudança no jeito de trabalhar. Antes eu tentava acompanhar os bytes e entender o que eles diziam ao mesmo tempo. Com o SERIAL SAVER, eu podia guardar a conversa e voltar a ela quando tivesse uma pergunta. Mais tarde, no <a href="/projetos/tr-serial-proxy/">tr_serialProxy</a>, a ideia de registrar continuou, mas a ferramenta já fazia outra coisa: ficava entre os dois lados e também retransmitia os dados.</p>
+				<nav class="resources" aria-label="Arquivos no GitHub">
+					{resources.map(({ label, path }) => <a class="resource" href={repoFile(path)} target="_blank" rel="noopener noreferrer">{label} ↗</a>)}
+				</nav>
+			</div>
+		</section>
+
+		<nav class="related" aria-label="Projetos relacionados">
+			{related.map(item => <a class="resource" href={item.path}>{item.title} →</a>)}
+		</nav>
+	</main>
+	<ImageLightbox />
+	<SiteFooter rightText={project.title} />
+</BaseLayout>
+
+<style>
+	.serial-page { padding-block: clamp(48px, 7vw, 108px) 72px; }
+	.hero h1, .chapter h2 { color: var(--text); font-family: Arial, Helvetica, sans-serif; letter-spacing: -.05em; line-height: .99; }
+	.hero h1 { margin: 15px 0 22px; font-size: clamp(3rem, 9vw, 7.5rem); }
+	.subtitle { max-width: 625px; margin: 0 0 24px; color: var(--muted); font: clamp(1.16rem, 2.4vw, 1.55rem)/1.5 Arial, Helvetica, sans-serif; }
+	.signal { margin: 0; color: var(--programacao); font: 0.875rem/1.5 'Courier New', Courier, monospace; }
+	.tags, .related, .resources { display: flex; flex-wrap: wrap; gap: 10px; }
+	.status { max-width: 800px; margin: 30px 0 24px; }
+	.chapter {
+		display: grid;
+		grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+		gap: clamp(24px, 4vw, 68px);
+		border-top: 1px solid var(--line);
+		padding: clamp(44px, 7vw, 90px) 0;
+	}
+	.chapter h2 { margin: 0 0 26px; font-size: clamp(2rem, 5.5vw, 4.5rem); }
+	.prose { max-width: 760px; min-width: 0; color: var(--muted); font: 1.125rem/1.75 Georgia, 'Times New Roman', serif; }
+	.prose p { margin: 0 0 20px; }
+	.prose a { color: var(--programacao); text-decoration: underline; text-underline-offset: .2em; }
+	.prose code { font-size: .9em; }
+	.evidence { margin: 26px 0; max-width: 100%; }
+	.evidence pre, .evidence table { border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+	.evidence pre { margin: 0; padding: 14px; overflow: auto; font: .875rem/1.6 'Courier New', Courier, monospace; }
+	.evidence pre code { font-size: inherit; }
+	.fc17-reply pre { white-space: pre-wrap; }
+	.fc17-request pre { white-space: pre-wrap; }
+	.wire-bytes { white-space: nowrap; }
+	.evidence details summary { color: var(--programacao); cursor: pointer; margin-bottom: 10px; }
+	.evidence details summary:focus-visible { outline: 2px solid var(--programacao); outline-offset: 3px; }
+	.evidence table { width: 100%; border-collapse: collapse; font: .875rem/1.4 'Courier New', Courier, monospace; }
+	.evidence caption { padding-bottom: 8px; color: var(--muted); text-align: left; }
+	.evidence :is(th, td) { border: 1px solid var(--line); padding: 10px 8px; text-align: left; }
+	.evidence mark { padding: 0 .18em; background: var(--eletronica); color: var(--bg); }
+	.evidence :is(figcaption, p) { margin: 9px 0 0; font: .875rem/1.5 'Courier New', Courier, monospace; }
+	.related { border-top: 1px solid var(--line); padding-top: 24px; }
+	.resource {
+		display: inline-block;
+		border: 1px solid var(--line);
+		padding: 10px 14px;
+		color: var(--text);
+		font: 0.875rem/1.45 'Courier New', Courier, monospace;
+	}
+	.prose .resource { text-decoration: none; }
+	.resource:hover { border-color: var(--programacao); color: var(--programacao); }
+	a:focus-visible { outline: 2px solid var(--programacao); outline-offset: 3px; }
+	@media (max-width: 800px) {
+		.chapter { grid-template-columns: 1fr; gap: 14px; }
+	}
+</style>

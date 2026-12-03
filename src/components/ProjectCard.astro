@@ -11,7 +11,12 @@ const containedCover = project.imageFit === "contain" || project.id === "6ear" |
 const circuitCover = project.id === "carregador-supervisionado";
 const scannerCover = project.id === "scanner-modbus";
 const tunnelCover = project.id === "tunel-rtu-tcp";
-const cardImageClasses = ["card-image", { "card-image--contained": containedCover, "card-image--circuit": circuitCover, "card-image--tunnel": tunnelCover }];
+const cardImageClasses = ["card-image", {
+	"card-image--contained": containedCover,
+	"card-image--circuit": circuitCover,
+	"card-image--tunnel": tunnelCover,
+	"card-image--serial-saver": project.id === "serial-saver",
+}];
 const cardImage = scannerCover ? "/images/scanner-modbus/solarview-dow1310l.webp" : project.image;
 const coverStyle = containedCover
 	? "width:100%;height:100%;object-fit:contain;"
@@ -35,7 +40,7 @@ const coverStyle = containedCover
 
 	<div class="card-content">
 		<div class={`card-code ${project.categories[0].tone}`}>
-			{project.type}&nbsp;/&nbsp;{project.number}
+			{[project.type, project.number].filter(Boolean).join("\u00a0/\u00a0")}
 		</div>
 
 		{!project.path && <div class="availability">[ EM DESENVOLVIMENTO ]</div>}
@@ -80,6 +85,11 @@ const coverStyle = containedCover
 	.card-image--contained {
 		padding: 18px;
 		background: var(--surface);
+	}
+
+	.card-image--serial-saver {
+		height: 260px;
+		padding: 0;
 	}
 
 	.card-image--circuit {

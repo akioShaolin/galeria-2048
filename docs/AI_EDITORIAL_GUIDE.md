@@ -246,6 +246,24 @@ Pergunte, por exemplo: “O que estava acontecendo quando você resolveu começa
 
 Se o autor trouxer um relato organizado em conversa separada com o ChatGPT, trate-o como seu relato: preserve a sequência e a voz, e confronte as afirmações técnicas com fontes primárias quando couber. Só faça novas perguntas se faltar algo essencial. Não substitua essa história por um resumo genérico da implementação.
 
+## 7.2 Sensibilidade editorial: preservar o que torna a experiência humana
+
+Precisão editorial inclui representar a experiência do autor, não só conferir os fatos técnicos. Leia o relato pessoal inteiro antes de decidir o que encurtar. Uma frustração, uma pergunta, uma surpresa ou uma satisfação pode explicar por que um teste importou. Preserve essas passagens, o humor e o vocabulário que realmente aparecem na fonte, sem inventar lembranças ou antecipar o que o autor só descobriu depois. Experimentos longos ou difíceis podem merecer espaço: melhore a ordem e as transições antes de cortar etapas substantivas. Ao omitir algo importante, tenha um motivo concreto.
+
+Leia os registros, as anotações e as fotografias pertinentes, não apenas seus nomes. Em vez de dizer que o autor «encontrou padrões», mostre uma comparação verificável e conte a pergunta que ela respondeu ou abriu. Preserve modelos, valores e endereços quando fizerem diferença; use fotos autênticas com função narrativa e recortes quando puderem proteger dados de terceiros. Omitir por privacidade é legítimo; omitir todas as evidências por conveniência empobrece o relato.
+
+Posicione uma ressalva onde ela muda a interpretação ou é necessária para a segurança. Distinguir o que se viu, o que se pensou na época e o que se entendeu depois costuma funcionar melhor do que defender cada frase. O comprimento deve seguir a experiência e a evidência, sem resumo automático, repetição ou enchimento.
+
+## 7.3 Relato pessoal do autor (`MYPOV.md`)
+
+`MYPOV.md` é o nome reservado, na pasta de materiais de um projeto, para o relato em primeira mão do autor: lembranças, experiências, motivações, perguntas, erros, descobertas e reflexões. É uma convenção explícita, não uma regra para renomear arquivos antigos nem para presumir que todo Markdown seja um depoimento. Um relato histórico em outro arquivo continua válido quando o autor o identifica como tal.
+
+Quando houver um `MYPOV.md`, leia-o por inteiro **antes de redigir ou revisar** a página da Galeria. Ele é a fonte narrativa principal: diz o que a experiência significou e como o autor raciocinou. Use código, logs, fotografias e documentos técnicos para verificar os detalhes, distinguindo o que o autor entendia na época do que foi esclarecido depois.
+
+Preserve a voz, a personalidade, a curiosidade, o humor e as etapas que levaram aos experimentos e às descobertas importantes. Organize o texto e melhore a leitura sem apagar detalhes pessoais que dão sentido à história ou reduzi-la automaticamente a um relatório impessoal. Não invente sentimentos, lembranças, motivações ou acontecimentos. Se faltar um detalhe pessoal que mude o relato, consulte o autor em vez de preencher a lacuna.
+
+O arquivo de origem pode ser privado: o nome não concede autorização para reproduzi-lo ou divulgar dados de terceiros. Preserve o original. Se houver uma versão para publicação, revise a privacidade separadamente e ligue-a pelo README técnico quando fizer sentido, como o `RELATO_DO_AUTOR.md` do SERIAL SAVER.
+
 ---
 
 # 8. O processo importa tanto quanto o resultado

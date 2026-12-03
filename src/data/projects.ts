@@ -23,7 +23,7 @@ export type ProjectSpecification = {
 export type Project = {
 	id: string;
 	type: "PROJETO" | "EXPERIMENTO";
-	number: string;
+	number?: string;
 	title: string;
 	description: string;
 	image: string;
@@ -42,6 +42,34 @@ export type Project = {
 };
 
 export const projects: Project[] = ([
+	{
+		id: "serial-saver",
+		type: "PROJETO",
+		number: "028",
+		title: "SERIAL SAVER",
+		description: "O tráfego corria no monitor serial e se perdia na hora de copiar. Um script em Python passou a guardar a saída do SolarView para eu poder reler os testes com calma.",
+		image: "/images/serial-saver/capa.webp",
+		imageFit: "contain",
+		path: "/projetos/serial-saver/",
+		repository: "https://github.com/akioShaolin/serial-saver",
+		categories: [
+			{ label: "PROGRAMAÇÃO", tone: "programacao" },
+			{ label: "DIAGNÓSTICO", tone: "diagnostico" },
+			{ label: "EXPERIMENTAÇÃO", tone: "experimentacao" },
+		],
+		keywords: ["SERIAL SAVER", "Python", "pySerial", "COM", "FT232", "USB-TTL", "SolarView uBox", "EEPROM", "RS485", "Modbus RTU", "DTSU666"],
+		page: {
+			code: "REGISTRO SERIAL",
+			subtitle: "Eu conseguia ver a conversa dos inversores na tela. O difícil era guardar um trecho inteiro sem que ele escapasse na hora de copiar.",
+			status: [
+				{ label: "ESTADO", value: "REGISTRO HISTÓRICO", tone: "experimentacao" },
+				{ label: "FERRAMENTA", value: "PYTHON / PYSERIAL" },
+				{ label: "SAÍDA", value: "TEXTO UTF-8 SOB DEMANDA" },
+			],
+			timeline: [],
+			specifications: [],
+		},
+	},
 	{
 		id: "tunel-rtu-tcp",
 		type: "PROJETO",
@@ -1083,7 +1111,7 @@ export const projects: Project[] = ([
 			specifications: [],
 		},
 	},
-] satisfies Project[]).sort((first, second) => Number(second.number) - Number(first.number));
+] satisfies Project[]).sort((first, second) => Number(second.number ?? 0) - Number(first.number ?? 0));
 
 export function getProject(id: string): Project | undefined {
 	return projects.find((project) => project.id === id);

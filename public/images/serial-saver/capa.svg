@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" role="img" aria-labelledby="title desc">
+  <title id="title">SERIAL SAVER</title>
+  <desc id="desc">Composição editorial: trechos do código Python que lê a serial, guarda o texto e salva um arquivo. A saída de terminal é sintética.</desc>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#263238" stroke-opacity=".55"/>
+    </pattern>
+  </defs>
+  <path fill="#050708" d="M0 0h960v540H0z"/>
+  <path fill="url(#grid)" d="M0 0h960v540H0z"/>
+  <path d="M28 28h904v484H28z" fill="none" stroke="#293238"/>
+  <g font-family="Consolas, 'Courier New', monospace">
+    <text x="54" y="62" font-size="18" fill="#00d9ff" letter-spacing="2">[ REGISTRO SERIAL / PYTHON ]</text>
+    <text x="49" y="148" font-size="88" font-weight="700" fill="#f0f2f2">SERIAL <tspan fill="#00d9ff">SAVER</tspan></text>
+    <path d="M55 176h850" stroke="#00d9ff" stroke-width="2"/>
+    <path d="M55 208h489v255H55zM563 208h342v255H563z" fill="#090c0e" stroke="#38474e"/>
+    <path d="M55 248h489m19 0h342" stroke="#38474e"/>
+    <g font-size="16" fill="#00d9ff" letter-spacing="1">
+      <text x="70" y="233">serial_saver.py / TRECHOS</text>
+      <text x="578" y="233">TERMINAL / DADOS SINTÉTICOS</text>
+    </g>
+    <g font-size="16" fill="#f0f2f2">
+      <text x="70" y="280">data = self.ser.read(waiting)</text>
+      <text x="70" y="305">text = data.decode('utf-8', errors='replace')</text>
+      <text x="70" y="330">with self.buffer_lock:</text>
+      <text x="106" y="355">self.buffer.append(text)</text>
+      <text x="70" y="391" fill="#9aa4a9"># Gravação por comando</text>
+      <text x="70" y="416">with open(fname, "w", encoding="utf-8",</text>
+      <text x="106" y="441">newline="") as f:  f.write(content)</text>
+      <text x="578" y="280" fill="#00d9ff">Comando: show</text>
+      <text x="578" y="305">bancada: amostra 01</text>
+      <text x="578" y="330">bancada: amostra 02</text>
+      <text x="578" y="391" fill="#00d9ff">Comando: save bancada.txt</text>
+      <text x="578" y="416">Saída UTF-8 gravada.</text>
+    </g>
+    <text x="55" y="489" font-size="15" fill="#9aa4a9" letter-spacing="1">GALERIA -2048 / COMPOSIÇÃO EDITORIAL</text>
+  </g>
+</svg>
