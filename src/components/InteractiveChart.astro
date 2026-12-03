@@ -27,47 +27,45 @@ const Options = compact ? "details" : "div";
 		</div>
 	)}
 	<div class="chart-plot">
-		<canvas tabindex="0" aria-label={`${title}. Use as setas para navegar pelos pontos ou os controles após o gráfico.`}></canvas>
+		<canvas tabindex="0" aria-label={`${title}. Use as setas para navegar pelos pontos.`}></canvas>
+		<div class="chart-toolbar" role="group" aria-label="Visualização do gráfico">
+			<button type="button" data-mode data-active-mode="xy" aria-label="Zoom total. Alternar para zoom horizontal." title="Zoom total → horizontal">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path data-svg-mode="x" d="M3 12h18M7 8l-4 4 4 4m10-8 4 4-4 4" />
+					<path data-svg-mode="y" d="M12 3v18m-4-4 4 4 4-4M8 7l4-4 4 4" />
+					<path data-svg-mode="xy" d="M3 12h18M12 3v18M6 9l-3 3 3 3m12-6 3 3-3 3m-9 3 3 3 3-3M9 6l3-3 3 3" />
+				</svg>
+			</button>
+			<button type="button" data-zoom-in aria-label="Aproximar" title="Aproximar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14m-7-7v14" /></svg></button>
+			<button type="button" data-zoom-out aria-label="Afastar" title="Afastar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14" /></svg></button>
+			<button type="button" data-reset aria-label="Restaurar visualização" title="Restaurar visualização"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-7 9 7M6 9v11h12V9m-8 11v-6h4v6" /></svg></button>
+		</div>
 		<div data-hover class="chart-tooltip" hidden aria-hidden="true"></div>
 	</div>
 	<Options class="chart-options">
-	{compact && <summary>Zoom, séries e inspeção</summary>}
+	{compact && <summary>Séries, escalas e inspeção</summary>}
 	<fieldset class="chart-legend">
 		<legend>Séries visíveis</legend>
 		<div data-legend></div>
 	</fieldset>
 	<div class="chart-controls">
-		<label>Zoom
-			<select data-mode>
-				<option value="none">Desligado</option><option value="x">Horizontal (X)</option>
-				<option value="y">Vertical (Y)</option><option value="xy">Ambos (X + Y)</option>
-			</select>
-		</label>
-		<label data-drag-control hidden>Ao arrastar
+		<label>Ao arrastar com o mouse
 			<select data-drag><option value="pan">Mover</option><option value="box">Selecionar região</option></select>
 		</label>
 		<label data-axis-control hidden>Eixo vertical ativo <select data-axis></select></label>
 		<label data-unit-control hidden>Unidade <select data-unit><option>W</option><option>kW</option><option>MW</option></select></label>
-		<div class="chart-actions"><button type="button" data-reset>Restaurar visualização</button></div>
-		<div class="chart-zoom-controls" data-x-controls hidden>
-			<label>Amplitude X <input type="range" min="1" max="100" value="100" data-x-scale /></label>
-			<label>Posição X <input type="range" min="0" max="100" value="0" data-x-pan /></label>
-		</div>
-		<div class="chart-zoom-controls" data-y-controls hidden>
-			<label>Amplitude Y <input type="range" min="1" max="100" value="100" data-y-scale /></label>
-			<label>Posição Y <input type="range" min="0" max="100" value="0" data-y-pan /></label>
-		</div>
+		<label data-aspect-control hidden><input type="checkbox" data-aspect /> Escala geométrica 1:1</label>
 	</div>
-	<p class="chart-help">Toque ou clique num ponto para inspecioná-lo. Com o zoom ligado, arraste para mover ou selecionar uma região; use Ctrl + roda para aproximar.</p>
+	<p class="chart-help">Use a roda ou a pinça sobre o gráfico para aproximar. Arraste para mover ou toque num ponto para inspecioná-lo. Com um dedo, deslize na vertical para rolar a página.</p>
 	<details>
 		<summary>Escalas e limites manuais</summary>
-		<p>Deixe os dois limites vazios para voltar ao intervalo configurado. Para datas, use ISO com fuso ou UTC.</p>
+		<p>Os campos mostram a janela atual. Use o ajuste automático para enquadrar o eixo selecionado. Para datas, use ISO com fuso ou UTC.</p>
 		<form data-bounds class="chart-controls">
 			<label>Eixo <select data-bound-axis></select></label>
 			<label>Escala <select data-bound-scale><option value="linear">Linear</option><option value="log">Logarítmica</option></select></label>
 			<label>Mínimo <input data-bound-min autocomplete="off" /></label>
 			<label>Máximo <input data-bound-max autocomplete="off" /></label>
-			<div class="chart-actions"><button type="submit">Aplicar limites e escala</button></div>
+			<div class="chart-actions"><button type="submit">Aplicar limites e escala</button><button type="button" data-auto>Enquadrar automaticamente</button></div>
 		</form>
 	</details>
 	<div class="chart-inspect">
@@ -93,14 +91,19 @@ const Options = compact ? "details" : "div";
 	.chart-compact canvas { height: clamp(225px, 32vw, 285px); }
 	.chart-compact .chart-plot { margin-top: 12px; }
 	.chart-compact .chart-options { margin-top: 10px; }
-	.chart-tooltip { position: absolute; z-index: 1; inset: 6px 6px auto auto; max-width: 86%; padding: 6px 9px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: .875rem/1.5 monospace; pointer-events: none; overflow-wrap: anywhere; }
+	.chart-toolbar { position: absolute; top: 5px; right: 4px; display: grid; gap: 3px; }
+	.chart-toolbar button { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; }
+	.chart-toolbar button[data-mode] { color: var(--programacao); border-color: var(--programacao); }
+	.chart-toolbar svg { width: 20px; height: 20px; }
+	[data-svg-mode] { display: none; }
+	[data-active-mode="x"] [data-svg-mode="x"], [data-active-mode="y"] [data-svg-mode="y"], [data-active-mode="xy"] [data-svg-mode="xy"] { display: inline; }
+	.chart-tooltip { position: absolute; z-index: 1; inset: 6px 52px auto auto; max-width: min(75%, 380px); padding: 6px 9px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: .875rem/1.5 monospace; pointer-events: none; overflow-wrap: anywhere; }
 	.chart-legend { margin: 16px 0 0; border: 1px solid var(--line); padding: 8px 10px 10px; min-width: 0; }
 	.chart-legend :global([data-legend]) { display: flex; flex-wrap: wrap; gap: 7px 16px; }
 	.chart-legend :global(label) { display: inline-flex; align-items: center; gap: 6px; min-height: 31px; cursor: pointer; }
 	.chart-legend :global(i) { width: 19px; border-top: 2px solid; }
 	.chart-controls, .chart-inspect { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin-top: 14px; align-items: end; }
-	.chart-zoom-controls, .chart-actions { grid-column: 1 / -1; }
-	.chart-zoom-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+	.chart-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
 	label, legend, .chart-help { font-size: .875rem; }
 	select, input, button { font: inherit; accent-color: var(--programacao); }
 	button, select, input:not([type="range"]) { background: var(--bg); color: var(--text); border: 1px solid var(--line); min-height: 40px; padding: 7px 9px; border-radius: 0; }

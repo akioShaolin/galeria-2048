@@ -1,0 +1,37 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import SiteHeader from "./SiteHeader.astro";
+import SiteFooter from "./SiteFooter.astro";
+import StatusGrid from "./StatusGrid.astro";
+import Tag from "./Tag.astro";
+import type { Project } from "../data/projects";
+import "../styles/modbus-history.css";
+
+interface Props {
+	project: Project;
+	repository?: string;
+}
+const { project, repository } = Astro.props;
+const page = project.page;
+if (!page) throw new Error(`Dados de página ausentes para ${project.id}.`);
+---
+
+<BaseLayout title={`${project.title} — Galeria -2048`} description={project.description} image={project.image} keywords={project.keywords} type="article">
+	<SiteHeader accent="var(--programacao)" />
+	<main class="modbus-history">
+		<header class="history-hero">
+			<div>
+				<p class="history-code">[ {project.type} / {project.number} / COMUNICAÇÃO INDUSTRIAL ]</p>
+				<h1>{project.title}</h1>
+				<p class="history-intro">{page.subtitle}</p>
+				<div class="history-tags">{project.categories.map(({ label, tone }) => <Tag {label} {tone} />)}</div>
+				<StatusGrid items={page.status} />
+				{repository && <a class="history-repo" href={repository}>ACERVO NO GITHUB <span aria-hidden="true">↗</span></a>}
+			</div>
+			<slot name="cover" />
+		</header>
+		<slot />
+	</main>
+	<slot name="after-main" />
+	<SiteFooter rightText={`REGISTRO EXPERIMENTAL / ${project.title}`} />
+</BaseLayout>

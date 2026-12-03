@@ -1,37 +1,30 @@
-import { loadDataset, lowerBound, upperBound, nearest, normalizePoints, numeric, provenance, timestamp, unitFactor, validDomain, viewport } from "./data";
+import { loadDataset, lowerBound, upperBound, nearest, normalizePoints, numeric, provenance, timestamp, unitFactor, validDomain } from "./data";
 import type { ChartConfig, Domain, Mode, Point, Scale, Series } from "./data";
-import { draw, numberText, xText } from "./render";
+import { draw, numberText, plotBounds, xText } from "./render";
 import type { Box, Cursor, Plot } from "./render";
+import { clamp, equalDomains, transformDomain } from "./viewport";
+import { bindPlotGestures } from "./gestures";
 
-type AxisState = { home: Domain; logHome?: Domain; base: Domain; domain: Domain; unit: string; defaultUnit: string; scale: Scale; defaultScale: Scale; positive: boolean };
-type Drag = Box & { pointer: number; startX: Domain; startY: Domain; moved: boolean };
-const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+type AxisState = { home: Domain; auto: Domain; logHome?: Domain; base: Domain; domain: Domain; unit: string; defaultUnit: string; scale: Scale; defaultScale: Scale; positive: boolean };
+type Zoom = Exclude<Mode, "none">;
+const zoomModes: Zoom[] = ["x", "y", "xy"];
+const zoomNames = { x: "horizontal", y: "vertical", xy: "total" };
 const hasX = (mode: Mode) => mode === "x" || mode === "xy";
 const hasY = (mode: Mode) => mode === "y" || mode === "xy";
 const option = (label: string, value: string) => new Option(label, value);
 const isPower = (unit: string) => ["W", "kW", "MW"].includes(unit);
+const legendKey = (s: ChartConfig["series"][number]) => [s.id, s.label, s.color, s.dash];
 
-function scaleSpace(scale: Scale) {
-	return scale === "log" ? [Math.log, Math.exp] as const : [(v: number) => v, (v: number) => v] as const;
-}
 function padded(min: number, max: number, scale: Scale): Domain {
 	if (!Number.isFinite(min) || !Number.isFinite(max)) return scale === "log" ? [1, 10] : [0, 1];
 	if (min === max) return scale === "log" ? [min / 2, min * 2] : [min - 1, max + 1];
 	const pad = (max - min) * .035;
 	return [scale === "log" ? Math.max(min / 1.1, min - pad) : min - pad, max + pad];
 }
-function makeAxis(home: Domain, unit: string, scale: Scale, positive: boolean, logHome?: Domain): AxisState {
+function makeAxis(home: Domain, unit: string, scale: Scale, positive: boolean, auto: Domain, logHome?: Domain): AxisState {
 	if (!validDomain(home, scale)) throw new Error("Os limites configurados precisam estar em ordem e ser compatíveis com a escala.");
 	if (scale === "log" && !positive) throw new Error("A escala logarítmica exige valores estritamente positivos.");
-	return { home, logHome, base: home, domain: home, unit, defaultUnit: unit, scale, defaultScale: scale, positive };
-}
-function constrain(view: AxisState, domain: Domain): Domain {
-	const [f, inv] = scaleSpace(view.scale);
-	const [lo, hi] = view.base.map(f);
-	const [start, end] = domain.map(f);
-	const span = clamp(end - start, (hi - lo) * .01, hi - lo);
-	const left = clamp(start, lo, hi - span);
-	return [inv(left), inv(left + span)];
+	return { home, auto, logHome, base: home, domain: home, unit, defaultUnit: unit, scale, defaultScale: scale, positive };
 }
 
 export class InteractiveChart extends HTMLElement {
@@ -44,12 +37,18 @@ export class InteractiveChart extends HTMLElement {
 	private hiddenSeries = new Set<string>();
 	private axes = new Map<string, AxisState>();
 	private activeAxis = "";
-	private mode: Mode = "none";
+	private mode: Zoom = "xy";
+	private locked = false;
 	private plot?: Plot;
 	private cursor?: Cursor;
 	private hover?: Cursor;
-	private drag?: Drag;
+	private box?: Box;
+	private clearPointers?: () => void;
+	private viewportDirty = false;
+	private pointDataDirty = false;
 	private inspect: Point[] = [];
+	private inspectSource?: Point[];
+	private inspectDomain?: Domain;
 	private inspectId = "";
 
 	private q<T extends Element = HTMLElement>(selector: string): T {
@@ -66,27 +65,25 @@ export class InteractiveChart extends HTMLElement {
 		const controller = this.listeners = new AbortController();
 		const signal = controller.signal;
 		const on = (element: EventTarget, type: string, handler: EventListener, passive?: boolean) => element.addEventListener(type, handler, { signal, passive });
-		on(this.select("mode"), "change", () => {
-			this.mode = this.select("mode").value as Mode;
-			this.drag = undefined;
-			this.sync();
-			this.queue();
+		on(this.q("[data-mode]"), "click", () => {
+			this.mode = zoomModes[(zoomModes.indexOf(this.mode) + 1) % zoomModes.length];
+			if (this.mode !== "xy") this.locked = false;
+			this.clearPointers?.(); this.syncToolbar();
 		});
+		const center = { x: .5, y: .5 };
+		on(this.q("[data-zoom-in]"), "click", () => this.move(center, center, .8, "zoom"));
+		on(this.q("[data-zoom-out]"), "click", () => this.move(center, center, 1.25, "zoom"));
 		on(this.select("axis"), "change", () => { this.activeAxis = this.select("axis").value; this.sync(); this.queue(); });
 		on(this.select("unit"), "change", () => { if (!this.yv) return; this.yv.unit = this.select("unit").value; this.sync(); this.describe(); this.queue(); });
 		on(this.q("[data-reset]"), "click", () => this.reset());
-		for (const [key, enabled, state] of [["x", hasX, () => this.xv], ["y", hasY, () => this.yv]] as const) {
-			const scale = this.input(`${key}-scale`), pan = this.input(`${key}-pan`);
-			const change = () => {
-				if (!enabled(this.mode) || !state()) return;
-				const view = state();
-				view.domain = viewport(view.base, +scale.value / 100, +pan.value / 100, view.scale);
-				this.changedViewport();
-			};
-			on(scale, "input", change); on(pan, "input", change);
-		}
 		on(this.q("[data-bounds]"), "submit", event => { event.preventDefault(); this.setBounds(); });
-		on(this.select("bound-axis"), "change", () => this.syncBounds());
+		on(this.q("[data-auto]"), "click", () => this.setBounds(true));
+		on(this.select("bound-axis"), "change", () => this.syncBounds(true));
+		on(this.input("aspect"), "change", () => {
+			this.locked = this.input("aspect").checked && this.aspectAvailable;
+			if (this.locked) this.mode = "xy";
+			this.syncToolbar(); this.changedViewport();
+		});
 		on(this.select("inspect"), "change", () => {
 			this.inspectId = this.select("inspect").value;
 			this.syncInspect();
@@ -94,15 +91,24 @@ export class InteractiveChart extends HTMLElement {
 		});
 		on(this.input("point"), "input", () => this.choose(+this.input("point").value));
 		on(this.q("[data-clear]"), "click", () => { this.cursor = undefined; this.describe(); this.queue(); });
+		on(this.q("[data-legend]"), "change", event => {
+			const check = event.target;
+			if (!(check instanceof HTMLInputElement) || check.type !== "checkbox") return;
+			if (check.checked) this.hiddenSeries.delete(check.value); else this.hiddenSeries.add(check.value);
+			this.visibilityChanged();
+		});
 		for (const button of this.querySelectorAll<HTMLButtonElement>("[data-preset]")) {
 			on(button, "click", () => this.setVisibility(JSON.parse(button.dataset.preset!)));
 		}
-		on(this.canvas, "pointerdown", event => this.pointerDown(event as PointerEvent));
-		on(this.canvas, "pointermove", event => this.pointerMove(event as PointerEvent));
-		on(this.canvas, "pointerup", event => this.pointerUp(event as PointerEvent));
-		on(this.canvas, "pointercancel", () => { this.drag = undefined; this.setHover(); this.queue(); });
-		on(this.canvas, "pointerleave", () => this.setHover());
-		on(this.canvas, "wheel", event => this.wheel(event as WheelEvent), false);
+		this.clearPointers = bindPlotGestures(this.canvas, {
+			plot: () => this.plot,
+			move: (from,to,factor,kind) => this.move(from,to,factor,kind),
+			boxEnabled: () => this.select("drag").value === "box",
+			drawBox: box => { this.box = box; this.queue(); },
+			zoomBox: box => this.zoomBox(box),
+			select: (x,y) => { const result = this.hit(x,y); if (result) this.pin(result); },
+			hover: (x,y) => this.setHover(x === undefined || y === undefined ? undefined : this.hit(x,y)),
+		}, signal);
 		on(this.canvas, "keydown", event => {
 			const e = event as KeyboardEvent;
 			if (!["ArrowLeft", "ArrowRight", "Home", "End", "Escape"].includes(e.key)) return;
@@ -111,14 +117,14 @@ export class InteractiveChart extends HTMLElement {
 			const index = +this.input("point").value;
 			this.choose(e.key === "Home" ? 0 : e.key === "End" ? this.inspect.length - 1 : this.cursor ? index + (e.key === "ArrowLeft" ? -1 : 1) : index);
 		});
-		this.observer = new ResizeObserver(() => this.queue());
+		this.observer = new ResizeObserver(() => { this.clearPointers?.(); this.queue(); });
 		this.observer.observe(this.canvas);
 		const cfg = this.q<HTMLScriptElement>("[data-config]").textContent;
 		if (cfg) void this.setConfig(JSON.parse(cfg) as ChartConfig);
 	}
 
 	disconnectedCallback() {
-		this.listeners?.abort(); this.listeners = undefined;
+		this.listeners?.abort(); this.listeners = undefined; this.clearPointers?.(); this.plot = undefined;
 		this.request?.abort(); this.observer?.disconnect();
 		cancelAnimationFrame(this.frame); this.frame = 0;
 	}
@@ -146,19 +152,23 @@ export class InteractiveChart extends HTMLElement {
 			}));
 			if (request.signal.aborted) return;
 			const axes = this.buildAxes(config, series);
-			if (preserveView && previousConfig) {
+			if (preserveView && previousConfig && previousConfig.x.kind === config.x.kind &&
+				previousConfig.x.unit === config.x.unit && previousConfig.x.display === config.x.display) {
 				for (const [id, view] of axes) {
 					const old = saved.get(id);
 					if (old && old.defaultUnit === view.defaultUnit && (old.scale === "linear" || view.positive)) {
 						view.scale = old.scale; view.unit = old.unit;
-						if (old.base !== old.home) view.base = old.base;
-						if ((old.base !== old.home || old.domain.some((limit, i) => limit !== old.base[i])) &&
-							validDomain(old.domain, view.scale) && validDomain(view.base, view.scale)) view.domain = constrain(view, old.domain);
+						if (!validDomain(view.home, view.scale)) view.domain = view.base = view.logHome ?? view.home;
+						const customized = old.base !== old.home || old.domain !== old.home;
+						const comparable = old.home[1] >= view.home[0] && old.home[0] <= view.home[1];
+						if (old.base !== old.home && validDomain(old.base, view.scale)) view.base = old.base;
+						if (customized && (comparable || old.base !== old.home) && validDomain(old.domain, view.scale)) view.domain = old.domain;
 					}
 				}
 			} else {
 				this.hiddenSeries = new Set(series.filter(s => s.visible === false).map(s => s.id));
-				this.mode = "none";
+				this.mode = config.initialZoom ?? "xy";
+				this.locked = config.aspectRatio === "equal" && this.mode === "xy";
 			}
 			const selection = this.cursor;
 			this.config = config; this.series = series; this.axes = axes;
@@ -166,11 +176,13 @@ export class InteractiveChart extends HTMLElement {
 			if (!axes.has(this.activeAxis) || this.activeAxis === "x") this.activeAxis = config.axes[0].id;
 			this.select("axis").replaceChildren(...config.axes.map(a => option(a.label, a.id)));
 			this.select("bound-axis").replaceChildren(option(config.x.label, "x"), ...config.axes.map(a => option(a.label, a.id)));
-			this.makeLegend();
+			if (!previousConfig || JSON.stringify(previousConfig.series.map(legendKey)) !== JSON.stringify(config.series.map(legendKey))) this.makeLegend();
+			else this.syncLegend();
 			this.sync(); this.syncInspect();
 			if (selection && preserveView) {
 				const matching = series.find(s => s.id === selection.series.id && !this.hiddenSeries.has(s.id));
-				const p = matching?.points[nearest(matching.points, selection.point.x)];
+				const p = matching && (selection.point.kind === "calculated" ? this.analyticalPoint(matching,selection.point.x) : undefined) ||
+					matching?.points[nearest(matching.points, selection.point.x)];
 				if (matching && p?.y != null) this.pin({ series: matching, point: p });
 			}
 			this.error(); this.describe(); this.queue();
@@ -196,12 +208,13 @@ export class InteractiveChart extends HTMLElement {
 		const xScale = config.x.scale ?? "linear";
 		if (config.x.kind === "time" && xScale === "log") throw new Error("Datas usam escala temporal linear.");
 		const bounds: Domain = xmin < xmax ? [xmin, xmax] : padded(xmin, xmax, xScale);
-		const axes = new Map([["x", makeAxis(config.x.range ?? bounds, config.x.unit ?? "", xScale, xmin > 0,
+		const axes = new Map([["x", makeAxis(config.x.range ?? bounds, config.x.unit ?? "", xScale, xmin > 0, bounds,
 			xmin > 0 ? (xmin < xmax ? [xmin, xmax] : padded(xmin, xmax, "log")) : undefined)]]);
 		for (const axis of config.axes) {
 			const [min, max] = limits.get(axis.id)!;
 			const scale = axis.scale ?? "linear";
-			axes.set(axis.id, makeAxis(axis.range ?? padded(min, max, scale), axis.unit, scale, min > 0, min > 0 ? padded(min, max, "log") : undefined));
+			const auto = padded(min, max, scale);
+			axes.set(axis.id, makeAxis(axis.range ?? auto, axis.unit, scale, min > 0, auto, min > 0 ? padded(min, max, "log") : undefined));
 		}
 		return axes;
 	}
@@ -210,6 +223,21 @@ export class InteractiveChart extends HTMLElement {
 		this.hiddenSeries = new Set(this.series.filter(s => !ids.includes(s.id)).map(s => s.id));
 		this.visibilityChanged();
 	}
+	/** Replace an animated demo's validated samples without rebuilding axes, controls or visibility. */
+	setSeriesPoints(points: Record<string, Point[]>) {
+		if (!this.config) return;
+		for (const series of this.series) {
+			if (!Object.hasOwn(points, series.id)) continue;
+			series.points = points[series.id];
+			if (this.cursor?.series === series) {
+				const p = series.points[nearest(series.points, this.cursor.point.x)];
+				this.cursor = p?.y != null ? { series, point: p } : undefined;
+			}
+		}
+		this.hover = undefined;
+		this.q("[data-hover]").hidden = true;
+		this.pointDataDirty = true; this.queue();
+	}
 	private get visible() { return this.series.filter(s => !this.hiddenSeries.has(s.id)); }
 	private makeLegend() {
 		const labels = this.series.map(s => {
@@ -217,11 +245,6 @@ export class InteractiveChart extends HTMLElement {
 			check.type = "checkbox"; check.value = s.id;
 			mark.style.borderColor = s.color; mark.style.borderTopStyle = s.dash?.length ? "dashed" : "solid";
 			mark.setAttribute("aria-hidden", "true");
-			check.addEventListener("change", () => {
-				if (check.checked) this.hiddenSeries.delete(s.id);
-				else this.hiddenSeries.add(s.id);
-				this.visibilityChanged();
-			}, { signal: this.listeners?.signal });
 			label.append(check, mark, document.createTextNode(s.label));
 			return label;
 		});
@@ -240,51 +263,57 @@ export class InteractiveChart extends HTMLElement {
 		this.setHover();
 		this.syncLegend(); this.syncInspect(); this.describe(); this.queue();
 	}
+	private get aspectAvailable() {
+		return this.config?.aspectRatio === "equal" && this.config.x.kind === "number" && this.config.axes.length === 1 &&
+			this.xv.scale === "linear" && this.yv.scale === "linear" && this.xv.unit === this.yv.unit;
+	}
+	private syncToolbar() {
+		const button = this.q<HTMLButtonElement>("[data-mode]");
+		const here = zoomNames[this.mode], next = zoomNames[zoomModes[(zoomModes.indexOf(this.mode) + 1) % zoomModes.length]];
+		button.dataset.activeMode = this.mode;
+		button.setAttribute("aria-label", `Zoom ${here}. Alternar para zoom ${next}.`);
+		button.title = `Zoom ${here} → ${next}`;
+		if (!this.aspectAvailable) this.locked = false;
+		this.q("[data-aspect-control]").hidden = !this.aspectAvailable;
+		this.input("aspect").checked = this.locked;
+		this.input("aspect").title = "Mesma escala nos dois eixos. Selecionar zoom de um só eixo desativa a trava.";
+	}
 	private sync() {
 		if (!this.config) return;
-		this.select("mode").value = this.mode;
+		this.syncToolbar();
 		this.select("axis").value = this.activeAxis;
 		this.q("[data-axis-control]").hidden = this.config.axes.length < 2;
 		this.q("[data-unit-control]").hidden = !isPower(this.yv.unit);
 		if (isPower(this.yv.unit)) this.select("unit").value = this.yv.unit;
-		this.q("[data-drag-control]").hidden = this.mode === "none";
-		this.q("[data-x-controls]").hidden = !hasX(this.mode);
-		this.q("[data-y-controls]").hidden = !hasY(this.mode);
-		this.canvas.style.touchAction = this.mode === "none" ? "pan-y" : "none";
-		this.syncSliders("x", this.xv); this.syncSliders("y", this.yv); this.syncBounds();
+		this.syncBounds(true);
 	}
-	private syncSliders(name: string, view: AxisState) {
-		const [f] = scaleSpace(view.scale);
-		const [a, b] = view.base.map(f), [u, v] = view.domain.map(f);
-		const fraction = (v - u) / (b - a);
-		this.input(`${name}-scale`).value = String(Math.round(clamp(fraction, .01, 1) * 100));
-		this.input(`${name}-pan`).value = String(Math.round((fraction < .999 ? clamp((u - a) / (b - a - (v - u)), 0, 1) : 0) * 100));
-	}
-	private syncBounds() {
+	private syncBounds(force = false) {
 		const id = this.select("bound-axis").value, view = this.axes.get(id);
 		if (!view || !this.config) return;
-		this.select("bound-scale").value = view.scale;
-		const flip = (value: number) => id === "x" && this.config!.x.kind === "time" ? new Date(value).toISOString() : String(value * unitFactor(view.defaultUnit, view.unit));
-		this.input("bound-min").placeholder = flip(view.base[0]); this.input("bound-max").placeholder = flip(view.base[1]);
-		const automatic = view.base === view.home || view.base === view.logHome;
-		this.input("bound-min").value = automatic ? "" : flip(view.base[0]);
-		this.input("bound-max").value = automatic ? "" : flip(view.base[1]);
+		const scaleInput = this.select("bound-scale");
+		if (force || scaleInput !== document.activeElement) scaleInput.value = view.scale;
+		const flip = (value: number) => id === "x" && this.config!.x.kind === "time" ? new Date(value).toISOString() :
+			String(Number((value * unitFactor(view.defaultUnit, view.unit)).toPrecision(12)));
+		for (const [i, field] of [this.input("bound-min"), this.input("bound-max")].entries()) {
+			if (force || field !== document.activeElement) field.value = flip(view.domain[i]);
+		}
 	}
-	private setBounds() {
+	private setBounds(auto = false) {
 		const id = this.select("bound-axis").value, view = this.axes.get(id);
 		if (!view || !this.config) return;
 		const scale = this.select("bound-scale").value as Scale;
 		const time = id === "x" && this.config.x.kind === "time";
 		try {
 			if (scale === "log" && (time || !view.positive)) throw new Error(time ? "Datas usam escala temporal linear." : "Escala logarítmica indisponível: este eixo contém zero ou valores negativos.");
-			const fields = [this.input("bound-min").value.trim(), this.input("bound-max").value.trim()];
+			const fields = auto ? [] : [this.input("bound-min").value.trim(), this.input("bound-max").value.trim()];
 			const values = fields.map(value => !value ? null : time ? timestamp(value) : numeric(value.replace(",", ".")));
+			if (!auto && fields.some((field,i) => field && (values[i] === null || !Number.isFinite(values[i])))) throw new Error("Informe limites numéricos ou datas válidas.");
 			const factor = unitFactor(view.unit, view.defaultUnit);
-			const defaults = scale === "log" && !validDomain(view.home, "log") && view.logHome ? view.logHome : view.home;
-			const limit: Domain = [values[0] == null ? defaults[0] : values[0] * factor, values[1] == null ? defaults[1] : values[1] * factor];
-			if (!validDomain(limit, scale)) throw new Error("Informe mínimo menor que o máximo e valores positivos para a escala logarítmica.");
-			view.base = fields.every(x => !x) ? defaults : limit;
-			view.domain = view.base; view.scale = scale;
+			const defaults = scale === "log" ? view.logHome ?? view.auto : view.auto;
+			const limit: Domain = auto ? defaults : [values[0] == null ? defaults[0] : values[0] * factor,
+				values[1] == null ? defaults[1] : values[1] * factor];
+			if (!validDomain(limit, scale) || !Number.isFinite(limit[1]-limit[0])) throw new Error("Informe mínimo menor que o máximo e valores positivos para a escala logarítmica.");
+			view.base = view.domain = limit; view.scale = scale;
 			this.error(); this.sync(); this.changedViewport();
 		} catch (error) { this.error(error instanceof Error ? error.message : "Limites inválidos."); }
 	}
@@ -292,12 +321,10 @@ export class InteractiveChart extends HTMLElement {
 		for (const view of this.axes.values()) {
 			view.base = view.domain = view.home; view.scale = view.defaultScale; view.unit = view.defaultUnit;
 		}
-		this.mode = "none"; this.cursor = undefined;
 		this.error(); this.sync(); this.changedViewport();
 	}
 	private changedViewport() {
-		this.syncSliders("x", this.xv); this.syncSliders("y", this.yv);
-		this.syncInspect(); this.describe(); this.queue();
+		this.viewportDirty = true; this.queue();
 	}
 	private syncInspect() {
 		if (!this.config) return;
@@ -308,9 +335,13 @@ export class InteractiveChart extends HTMLElement {
 			select.replaceChildren(...available.map(s => option(s.label, s.id)));
 		}
 		select.value = this.inspectId; select.disabled = !available.length;
-		const points = available.find(s => s.id === this.inspectId)?.points ?? [];
+		const points = available.find(s => s.id === this.inspectId)?.points;
 		const [lo, hi] = this.xv.domain;
-		this.inspect = points.slice(lowerBound(points, lo), upperBound(points, hi)).filter(p => p.y !== null);
+		if (points !== this.inspectSource || this.inspectDomain?.[0] !== lo || this.inspectDomain?.[1] !== hi) {
+			this.inspectSource = points;
+			this.inspectDomain = [lo,hi];
+			this.inspect = points?.slice(lowerBound(points, lo), upperBound(points, hi)).filter(p => p.y !== null) ?? [];
+		}
 		const slider = this.input("point");
 		slider.disabled = !this.inspect.length; slider.max = String(Math.max(0, this.inspect.length - 1));
 		const current = this.cursor?.series.id === this.inspectId ? this.inspect.indexOf(this.cursor.point) : -1;
@@ -341,7 +372,7 @@ export class InteractiveChart extends HTMLElement {
 			if (s.id === series.id) return [];
 			const at = lowerBound(s.points, point.x), end = upperBound(s.points, point.x);
 			if (end - at > 1) return [`${s.label}: ${end - at} amostras no instante`];
-			const match = "value" in s ? s.value : end > at ? s.points[at].y : null;
+			const match = "value" in s ? s.value : end > at ? s.points[at].y : this.analyticalPoint(s,point.x)?.y;
 			if (match == null) return [];
 			const otherUnit = this.axes.get(s.axis)!.unit;
 			return [`${s.label}: ${numberText(match * unitFactor(s.unit, otherUnit))} ${otherUnit}`.trim()];
@@ -360,13 +391,10 @@ export class InteractiveChart extends HTMLElement {
 		elem.hidden = !cursor;
 		if (cursor && this.config) {
 			const unit = this.axes.get(cursor.series.axis)!.unit;
-			elem.textContent = `${cursor.series.label} · ${xText(this.config.x, cursor.point.x)} · ${numberText(cursor.point.y! * unitFactor(cursor.series.unit, unit))} ${unit}`.trim();
+			elem.textContent = `${cursor.series.label} · ${xText(this.config.x, cursor.point.x)} · ${numberText(cursor.point.y! * unitFactor(cursor.series.unit, unit))} ${unit}`.trim() +
+				(cursor.point.kind === "calculated" ? " · Valor calculado" : "");
 		}
 		this.queue();
-	}
-	private position(e: MouseEvent) {
-		const rect = this.canvas.getBoundingClientRect();
-		return { x: e.clientX - rect.left, y: e.clientY - rect.top };
 	}
 	private hit(px: number, py: number) {
 		const plot = this.plot;
@@ -374,6 +402,12 @@ export class InteractiveChart extends HTMLElement {
 		const t0 = plot.unX(Math.max(plot.left, px - 18)), t1 = plot.unX(Math.min(plot.right, px + 18));
 		let best: Cursor | undefined, distance = 20;
 		for (const series of this.visible) {
+			const exact = this.analyticalPoint(series,plot.unX(px));
+			if (exact) {
+				const cy = plot.y(series.axis, exact.y!, series.unit), next = Math.abs(cy-py);
+				if (next < distance && cy >= plot.top && cy <= plot.bottom) { distance = next; best = {series,point:exact}; }
+				continue;
+			}
 			const start = lowerBound(series.points, t0);
 			for (let n = start; n < series.points.length && series.points[n].x <= t1; n++) {
 				const p = series.points[n];
@@ -385,65 +419,35 @@ export class InteractiveChart extends HTMLElement {
 		}
 		return best;
 	}
-	private pointerDown(e: PointerEvent) {
-		if (!this.plot || this.mode === "none" || e.button !== 0) return;
-		const { x, y } = this.position(e);
-		if (x < this.plot.left || x > this.plot.right || y < this.plot.top || y > this.plot.bottom) return;
-		this.canvas.setPointerCapture(e.pointerId);
-		this.drag = { x0: x, y0: y, x1: x, y1: y, pointer: e.pointerId, startX: [...this.xv.domain], startY: [...this.yv.domain], moved: false };
-		this.setHover();
+	private analyticalPoint(series: Series,x: number): Point | undefined {
+		if (!("evaluate" in series) || !series.evaluate || !series.points.length || x < series.points[0].x || x > series.points.at(-1)!.x) return;
+		const y = series.evaluate(x);
+		if (Number.isFinite(y)) return {x,y,kind:"calculated"};
 	}
-	private pointerMove(e: PointerEvent) {
-		const plot = this.plot;
-		if (!plot) return;
-		const { x, y } = this.position(e), d = this.drag;
-		if (!d) { if (e.pointerType !== "touch") this.setHover(this.hit(x, y)); return; }
-		if (d.pointer !== e.pointerId) return;
-		d.x1 = clamp(x, plot.left, plot.right); d.y1 = clamp(y, plot.top, plot.bottom);
-		if (Math.hypot(x - d.x0, y - d.y0) >= 4) d.moved = true;
-		if (d.moved && this.select("drag").value === "pan") {
-			const pan = (view: AxisState, start: Domain, movement: number) => {
-				const [f, inv] = scaleSpace(view.scale);
-				const shift = (f(start[1]) - f(start[0])) * movement;
-				view.domain = constrain(view, [inv(f(start[0]) + shift), inv(f(start[1]) + shift)]);
-			};
-			if (hasX(this.mode)) pan(this.xv, d.startX, (d.x0 - x) / (plot.right - plot.left));
-			if (hasY(this.mode)) pan(this.yv, d.startY, (y - d.y0) / (plot.bottom - plot.top));
-			this.changedViewport();
-		} else this.queue();
-	}
-	private pointerUp(e: PointerEvent) {
-		const d = this.drag, plot = this.plot;
-		this.drag = undefined;
-		if (d && plot && d.pointer === e.pointerId && d.moved) {
-			if (this.select("drag").value === "box") {
-				if (hasX(this.mode) && Math.abs(d.x1 - d.x0) >= 4) this.xv.domain = constrain(this.xv, [plot.unX(Math.min(d.x1, d.x0)), plot.unX(Math.max(d.x1, d.x0))]);
-				if (hasY(this.mode) && Math.abs(d.y1 - d.y0) >= 4) {
-					const factor = unitFactor(this.yv.unit, this.yv.defaultUnit);
-					this.yv.domain = constrain(this.yv, [plot.unY(this.activeAxis, Math.max(d.y1, d.y0)) * factor, plot.unY(this.activeAxis, Math.min(d.y1, d.y0)) * factor]);
-				}
-			}
-			this.changedViewport();
-		} else {
-			const { x, y } = this.position(e);
-			const result = this.hit(x, y);
-			if (result) this.pin(result);
-		}
-	}
-	private wheel(e: WheelEvent) {
-		const plot = this.plot;
-		if (this.mode === "none" || !e.ctrlKey || !plot) return;
-		const { x, y } = this.position(e);
-		if (x < plot.left || x > plot.right || y < plot.top || y > plot.bottom) return;
-		e.preventDefault();
-		const zoom = (view: AxisState, ratio: number) => {
-			const [f, inv] = scaleSpace(view.scale), [a, b] = view.domain.map(f);
-			const span = (b - a) * (e.deltaY < 0 ? .83 : 1.2);
-			const start = a + (b - a - span) * ratio;
-			view.domain = constrain(view, [inv(start), inv(start + span)]);
+	private move(from: {x:number;y:number}, to: {x:number;y:number}, factor: number, kind: "pan" | "zoom" | "touch-pan") {
+		if (!this.config || !this.xv || !this.yv) return false;
+		const mode = kind === "zoom" ? this.mode : this.config.pan ?? "xy";
+		const apply = (view: AxisState, a: number, b: number, time = false) => {
+			const domain = transformDomain(view.domain, view.base, view.scale, factor, a, b, time);
+			if (domain[0] === view.domain[0] && domain[1] === view.domain[1]) return false;
+			view.domain = domain;
+			return true;
 		};
-		if (hasX(this.mode)) zoom(this.xv, (x - plot.left) / (plot.right - plot.left));
-		if (hasY(this.mode)) zoom(this.yv, (plot.bottom - y) / (plot.bottom - plot.top));
+		const x = hasX(mode) && apply(this.xv,from.x,to.x,this.config.x.kind === "time");
+		const y = kind !== "touch-pan" && hasY(mode) && apply(this.yv,from.y,to.y);
+		if (x || y) this.changedViewport();
+		return x || y;
+	}
+	private zoomBox(box: Box) {
+		const plot = this.plot;
+		if (!plot || !this.config) return;
+		const dx = Math.abs(box.x1-box.x0), dy = Math.abs(box.y1-box.y0);
+		if (hasX(this.mode) && dx >= 5) this.xv.domain = transformDomain(this.xv.domain,this.xv.base,this.xv.scale,
+			dx/(plot.right-plot.left), ((box.x0+box.x1)/2-plot.left)/(plot.right-plot.left),.5,this.config.x.kind === "time");
+		if (hasY(this.mode) && Math.abs(box.y1-box.y0) >= 5) {
+			this.yv.domain = transformDomain(this.yv.domain,this.yv.base,this.yv.scale,
+				dy/(plot.bottom-plot.top), (plot.bottom-(box.y0+box.y1)/2)/(plot.bottom-plot.top),.5);
+		}
 		this.changedViewport();
 	}
 	private queue() {
@@ -453,6 +457,18 @@ export class InteractiveChart extends HTMLElement {
 			if (!this.config || !this.isConnected) return;
 			const canvas = this.canvas, { width, height } = canvas.getBoundingClientRect();
 			if (width < 100 || height < 80) return;
+			if (this.locked && this.aspectAvailable) {
+				const { left,right,top,bottom } = plotBounds(width,height,this.config,this.activeAxis);
+				const [x,y] = equalDomains(this.xv.domain,this.yv.domain,right-left,bottom-top);
+				if (x !== this.xv.domain || y !== this.yv.domain) {
+					this.xv.domain = x; this.yv.domain = y; this.viewportDirty = true;
+				}
+			}
+			if (this.viewportDirty || this.pointDataDirty) {
+				if (this.viewportDirty) this.syncBounds();
+				this.viewportDirty = this.pointDataDirty = false;
+				this.syncInspect(); this.describe();
+			}
 			const dpi = Math.min(devicePixelRatio || 1, 2), w = Math.round(width * dpi), h = Math.round(height * dpi);
 			if (canvas.width !== w) canvas.width = w;
 			if (canvas.height !== h) canvas.height = h;
@@ -463,9 +479,8 @@ export class InteractiveChart extends HTMLElement {
 				const factor = unitFactor(view.defaultUnit, view.unit);
 				return { domain: [view.domain[0] * factor, view.domain[1] * factor] as Domain, scale: view.scale, unit: view.unit };
 			};
-			const box = this.drag?.moved && this.select("drag").value === "box" ? this.drag : undefined;
 			this.plot = draw(ctx, width, height, this.config, display(this.xv),
-				new Map(this.config.axes.map(axis => [axis.id, display(this.axes.get(axis.id)!)])), this.visible, this.activeAxis, this.hover ?? this.cursor, box);
+				new Map(this.config.axes.map(axis => [axis.id, display(this.axes.get(axis.id)!)])), this.visible, this.activeAxis, this.hover ?? this.cursor, this.box);
 			this.dispatchEvent(new CustomEvent("chart:draw"));
 		});
 	}

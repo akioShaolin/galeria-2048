@@ -24,6 +24,7 @@ const article = articles.find(({id}) => id === "construcao-espectral");
 if (!article) throw new Error("Artigo Construção Espectral não cadastrado.");
 const lumen = getProject("lumen");
 const curve = getProject("curve-lab");
+const gateway = getProject("gateway-modbus");
 const fourierRepo = "https://github.com/akioShaolin/fourier-toolkit";
 const media = "/images/artigos/construcao-espectral";
 const recordsAvailable = Object.values(spectralRecords).every(({ datasets }) =>
@@ -68,9 +69,9 @@ const periods = [
 				<p>O que me prendeu à análise, porém, foi um detalhe da madrugada. Quando quase tudo sossegava, um pico estreito aparecia, sumia e voltava. De olho, parecia durar um ou dois minutos e reaparecer a cada 40 ou 50 minutos. Era impressão minha ou havia mesmo um ritmo ali?</p>
 				<p>Essa pergunta me levou a pedir um pequeno script em Python. Eu só queria encontrar uma periodicidade. Acabei seguindo a mesma ideia por outros lugares: do osciloscópio e dos captadores do baixo até a maneira como representamos uma imagem. Mas, para começar, vale voltar àquele gráfico.</p>
 				<h3>O que o medidor estava vendo</h3>
-				<p>Nessa instalação, usei um DTSU666 e um <a href="/projetos/modbus-gateway/">Gateway Modbus</a> para acompanhar as medições à distância. O DTSU666 registrava a <strong>potência ativa líquida no ponto de conexão</strong>. Nestes registros, valores positivos acompanham a importação; negativos, a exportação. Com geração fotovoltaica e sem outras fontes ou armazenamento, o saldo é consumo local menos geração. Por isso, um trecho negativo não quer dizer que a empresa parou de consumir. Só quer dizer que, naquele ponto, sobrou geração para a rede.</p>
+				<p>Nessa instalação, usei um DTSU666 e um {gateway?.path ? <a href={`${gateway.path}#dtsu666`}>Gateway Modbus</a> : "Gateway Modbus"} para acompanhar as medições à distância. O DTSU666 registrava a <strong>potência ativa líquida no ponto de conexão</strong>. Nestes registros, valores positivos acompanham a importação; negativos, a exportação. Com geração fotovoltaica e sem outras fontes ou armazenamento, o saldo é consumo local menos geração. Por isso, um trecho negativo não quer dizer que a empresa parou de consumir. Só quer dizer que, naquele ponto, sobrou geração para a rede.</p>
 				<p>O arquivo do dia útil cobre pouco mais de 24 horas, do começo de uma noite até o começo da seguinte. O do fim de semana cobre quase 63 horas, do fim do expediente de sexta ao início do expediente de segunda. Os dois gráficos usam a mesma escala relativa e começam no zero do seu próprio registro. Não são dois dias alinhados pelo relógio.</p>
-				{recordsAvailable && <p>Nos gráficos interativos, a linha mostra a média de cada intervalo e a faixa mostra o mínimo e o máximo. Abra <strong>Zoom, séries e inspeção</strong> para aproximar um trecho ou ler os valores. O zoom amplia os intervalos disponíveis.</p>}
+				{recordsAvailable && <p>Nos gráficos interativos, a linha mostra a média de cada intervalo e a faixa mostra o mínimo e o máximo. Use a roda ou os botões do gráfico para aproximar um trecho, e abra <strong>Séries, escalas e inspeção</strong> para consultar os valores. O zoom amplia os intervalos disponíveis.</p>}
 				<div class="record-pair">
 					<SpectralRecord title="Dia útil" config={recordsAvailable ? spectralRecords.weekday : undefined} src={`${media}/potencia-dia-util.webp`} alt="Potência líquida do dia útil, com importação predominante e variações ao longo de cerca de 24 horas" description="Origem: 64.723 registros, 60.257 instantes distintos, intervalo mediano de 1 s. Gráfico interativo em blocos de 1 min." caption="Dia útil · 64.723 registros, 60.257 instantes distintos. Intervalo mediano: 1 s." />
 					<SpectralRecord title="Fim de semana" config={recordsAvailable ? spectralRecords.weekend : undefined} src={`${media}/potencia-fim-de-semana.webp`} alt="Potência líquida do fim de semana, com trechos negativos e duração de quase 63 horas" description="Origem: 3.765 registros, intervalo mediano de 60 s. Gráfico interativo em blocos de 2 min." caption="Fim de semana · 3.765 registros. Intervalo mediano: 60 s." />
@@ -163,7 +164,7 @@ const periods = [
 						<video controls playsinline preload="none" width="474" height="540" poster={`${media}/dois-captadores-poster.webp`} aria-label="Gravação do teste dos captadores do contrabaixo no osciloscópio">
 							<source src={`${media}/dois-captadores.mp4`} type="video/mp4" />
 						</video>
-						<figcaption>Registro do teste com som original. É um único vídeo.</figcaption>
+						<figcaption>Registro do teste. O volume da gravação foi ajustado.</figcaption>
 					</figure>
 				</div>
 				<p>Na corda ideal presa nas extremidades, o modo de ordem <code>k</code> tem forma espacial <code>sen(kπx/L)</code>. Um captador idealizado em um ponto quase não percebe um modo se estiver perto de um nó. Um captador magnético de verdade tem largura, circuito e sensibilidade ao movimento da corda; ele não mede só o deslocamento em um ponto. Perto da ponte costuma haver mais brilho relativo, e mais longe dela pode haver mais corpo.</p>
@@ -267,6 +268,9 @@ const periods = [
 				<p>O truque foi representar cada traço como <code>z(t) = x(t) + i·y(t)</code>, em que <code>t</code> é a fração percorrida do contorno, não tempo em segundos. Cada coeficiente dá um raio e um ângulo de partida; ordens positivas e negativas giram em sentidos opostos. A ordem zero só posiciona o traço. No último desenho entram as ordens de −120 a +120: são 241 posições de coeficiente por contorno, contando o zero, e até 240 vetores giratórios se os coeficientes não forem nulos. Não são 120 círculos nem só as ordens ímpares da onda quadrada. Tem número complexo no meio, e eu já estudei matemática demais por hoje.</p>
 				<p>Se quiser experimentar com outro desenho, a pasta <a href={`${fourierRepo}/tree/main/svg-to-fourier`} target="_blank" rel="noopener noreferrer">SVG-to-Fourier</a> traz o <a href={`${fourierRepo}/blob/main/svg-to-fourier/svg-to-fourier.py`} target="_blank" rel="noopener noreferrer">script Python</a> e as <a href={`${fourierRepo}/blob/main/svg-to-fourier/README.md`} target="_blank" rel="noopener noreferrer">instruções para gerar equações e animar os círculos</a>. Esse script percorre os traços em sequência; no rodapé, cada contorno foi reconstruído separadamente.</p>
 				<p><a class="video-reference" href="https://www.youtube.com/shorts/P1WrDC9J-4w" target="_blank" rel="noopener noreferrer"><strong>O mapa do Brasil desenhado só com 150 círculos girando (Série de Fourier) #shorts</strong> · Ciência em Movimento ↗</a></p>
+				<h3>Ferramentas que fizeram parte do caminho</h3>
+				<p>Usei o <a href="https://www.desmos.com/calculator?lang=pt-BR" target="_blank" rel="noopener noreferrer">Desmos</a> para traçar equações e comparar funções. Às vezes, era só mudar um número e ver o gráfico responder para entender o que aquele termo fazia. Essa forma de mexer direto no gráfico inspirou os controles da Galeria.</p>
+				<p>Nos primeiros testes com os desenhos, experimentei o <a href="https://www.myfourierepicycles.com/" target="_blank" rel="noopener noreferrer">myFourierEpicycles</a>, o <a href="https://fourier-series-from-path.vercel.app/" target="_blank" rel="noopener noreferrer">Fourier Series from Path</a> e o <a href="https://empoweringarts.itch.io/fourier-vector-tracer" target="_blank" rel="noopener noreferrer">Fourier Vector Tracer, de EmpoweringArts</a>. Ver os vetores girarem ajudou a entender como os traços tomavam forma, mas, nos testes que fiz, não obtive a equação paramétrica no formato que procurava. Foi para tirar essa equação do desenho que escrevi o <a href={`${fourierRepo}/blob/main/svg-to-fourier/svg-to-fourier.py`} target="_blank" rel="noopener noreferrer"><code>svg-to-fourier.py</code></a>.</p>
 				<h3>Referências para continuar</h3>
 				<h4>Fundamentos e leituras acadêmicas</h4>
 				<ul class="source-list">
@@ -302,10 +306,14 @@ const periods = [
 
 <script>
 	import { readingDock } from "../../lib/spectral/reading-dock";
+	import { bindRangeWheel } from "../../lib/range-wheel";
 
 	const element = document.querySelector<HTMLElement>("[data-spectral-article]");
 	if (element) {
 		const article = element;
+		const sliderEvents = new AbortController();
+		bindRangeWheel(article, sliderEvents.signal);
+		window.addEventListener("pagehide", event => { if (!event.persisted) sliderEvents.abort(); }, { signal: sliderEvents.signal });
 		const stages = [...article.querySelectorAll<HTMLElement>("[data-stage]")];
 		const drawDock = readingDock(article.querySelector<HTMLElement>("[data-spectral-dock]")!);
 		const reset = article.querySelector<HTMLButtonElement>("[data-reset-progress]")!;
@@ -408,6 +416,7 @@ const periods = [
 	.spectral-article :global(.spectral-actions) { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
 	.spectral-article :global(.spectral-actions button) { cursor:pointer; }
 	.spectral-article :global(.spectral-output p),.spectral-article :global(.spectral-audio-status) { font:.875rem/1.6 monospace; margin:15px 0; }
+	.spectral-article :global(.spectral-audio-readout) { font-variant-numeric:tabular-nums; min-block-size:1.6em; margin:4px 0; }
 	.spectral-article :global(.spectral-output interactive-chart) { margin: 14px 0 20px; }
 	.spectral-article :global(.spectral-pixels) { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap: 12px; }
 	.spectral-article :global(.spectral-pixels figure) { margin:0; }

@@ -14,6 +14,7 @@ Estas regras têm precedência operacional dentro deste repositório.
 10. Quando a tarefa exigir planejamento ou contiver um approval gate, pare após a proposta e aguarde aprovação. Quando a tarefa mandar implementar diretamente, não invente burocracia adicional.
 11. Depois de implementar código, execute as validações aplicáveis e nunca afirme ter testado algo que não foi testado.
 12. O agente organiza e implementa a história de akioShaolin; não se torna coautor factual dela.
+13. Em narrativas históricas, apresente o contexto antes da solução e entreviste o autor se faltar experiência pessoal essencial, conforme o [guia editorial](docs/AI_EDITORIAL_GUIDE.md).
 
 A orientação editorial completa está em:
 
@@ -24,6 +25,7 @@ docs/AI_EDITORIAL_GUIDE.md
 Para implementar ou modificar artefatos 3D interativos, leia também `docs/3d-artifacts/README.md`.
 
 Para usar ou modificar gráficos interativos, consulte `docs/interactive-charts/README.md`.
+Use a infraestrutura compartilhada da Galeria (`InteractiveChart` ou o controlador documentado) em novos gráficos cartesianos interativos. Use outra abordagem somente se a visualização especializada exigir e documente o motivo.
 
 Para alterar relações, layout ou interações do Monster Hub, leia `docs/monster-hub/README.md`. Os demais guias e componentes estão em `docs/README.md`.
 

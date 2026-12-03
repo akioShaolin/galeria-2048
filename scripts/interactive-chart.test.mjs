@@ -2,6 +2,36 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { parseCSV, parseJSON, timestamp, numeric, normalizePoints, lineBuckets, lowerBound, nearest, unitFactor, viewport, validDomain } from "../src/lib/interactive-chart/data.ts";
 import { resample, movingAverage, demo } from "../src/lib/interactive-chart/smoothing.ts";
+import { equalDomains, transformDomain, wheelZoom } from "../src/lib/interactive-chart/viewport.ts";
+import { gridTicks } from "../src/lib/interactive-chart/grid.ts";
+
+test("zoom anchors a linear coordinate and a logarithmic coordinate", () => {
+	assert.deepEqual(transformDomain([0,100],[0,100],"linear",.5,.2,.2),[10,60]);
+	const [lo,hi]=transformDomain([1,1000],[1,1000],"log",.5,1/3,1/3);
+	assert.ok(Math.abs(Math.log10(lo)-.5)<1e-9);
+	assert.ok(Math.abs(Math.log10(hi)-2)<1e-9);
+});
+
+test("moving pinch midpoint maps to the same data coordinate; spans stay bounded", () => {
+	assert.deepEqual(transformDomain([0,100],[0,100],"linear",.5,.4,.6),[10,60]);
+	assert.deepEqual(transformDomain([-2,2],[-2,2],"linear",1,.4,.6),[-2.8,1.2000000000000002]);
+	assert.ok(transformDomain([0,1],[0,1],"linear",1e-30,.5,.5)[1]-
+		transformDomain([0,1],[0,1],"linear",1e-30,.5,.5)[0] > 9e-7);
+	assert.equal(wheelZoom(3,1),wheelZoom(48,0));
+	assert.ok(wheelZoom(-10000,0) > .7 && wheelZoom(10000,0) < 1.4);
+});
+
+test("geometric extent and adaptive linear, temporal and log grids", () => {
+	const [x,y]=equalDomains([-1,1],[-1,1],600,300);
+	assert.deepEqual(x,[-2,2]); assert.deepEqual(y,[-1,1]);
+	const zero=gridTicks([-8,8],"linear",5);
+	assert.ok(zero.major.includes(0) && zero.minor.length>=2);
+	assert.ok(gridTicks([.01,.02],"linear",6).major.every((n,i,a)=>i===0||n>a[i-1]));
+	const start=Date.UTC(2026,0,1);
+	assert.ok(gridTicks([start,start+3600000],"linear",6,"date").major.every(n=>n%60000===0));
+	assert.deepEqual(gridTicks([1,1000],"log",5).major,[1,10,100,1000]);
+	assert.ok(gridTicks([60,93],"log",4).major.every(n=>60<=n&&n<=93));
+});
 
 test("CSV handles BOM, locale delimiters, escaped quotes and embedded newlines", () => {
 	const rows = parseCSV('\uFEFFt;v;n\r\n"a; b";1,25;"linha 1\nlinha 2 ""ok"""\r\n');

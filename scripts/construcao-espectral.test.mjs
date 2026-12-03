@@ -1,11 +1,34 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
+import { BEAT_SECONDS, BEAT_VOICE_GAIN, listeningFrequencies, timbreGain } from "../src/lib/spectral/audio.ts";
 import { TAU, aliasOf, beatFrequency, beatsAt, centroid, cycleBeats, fft, fft2, neutralDemoAt, neutralDemoRMS, neutralRMS, partials, phaseRMS, phaseWave, pulseTrain, rectifierDemo, spectrum, thd, wave } from "../src/lib/spectral/math.ts";
 
 const close = (actual, expected, tolerance = 1e-9) => {
 	assert.ok(Math.abs(actual - expected) < tolerance, `${actual} ≠ ${expected}`);
 };
+
+test("as frequências móveis conservam a diferença e o ganho mantém margem digital", () => {
+	assert.equal(BEAT_SECONDS,60);
+	assert.deepEqual(listeningFrequencies(110,112,false),[110,112]);
+	assert.deepEqual(listeningFrequencies(110,112,true),[440,442]);
+	const [a,b]=listeningFrequencies(110,116.1,true);
+	close(Math.abs(a-b),6.1);
+	close(2*BEAT_VOICE_GAIN, .96);
+});
+
+test("o ganho do timbre preserva as proporções e limita o pico sem compressão", () => {
+	const terms = (...amplitudes) => amplitudes.map((amplitude, i) => ({ k: i + 1, phase: 0, amplitude }));
+	assert.equal(timbreGain(terms(0, 0)), 0);
+	close(timbreGain(terms(1)), .95);
+	for (const phase of [0, Math.PI/2, Math.PI]) {
+		const mixed = terms(1, -.8, 1, -.9, 1, 1, -.5).map(p => ({...p,phase:phase*p.k**2}));
+		const gain = timbreGain(mixed);
+		let peak = 0;
+		for (let i = 0; i < 10000; i++) peak = Math.max(peak,Math.abs(wave(i * TAU / 10000,mixed) * gain));
+		assert.ok(peak >= .90 && peak <= .95, `pico ${peak}`);
+	}
+});
 
 test("square and triangle comparison uses the same orders but different magnitudes and signs", () => {
 	const square = partials("square", 7).terms, triangle = partials("triangle", 7).terms;

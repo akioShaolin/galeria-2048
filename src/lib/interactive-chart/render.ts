@@ -1,5 +1,6 @@
 import { lineBuckets, lowerBound, upperBound, unitFactor } from "./data";
 import type { ChartConfig, Domain, Point, Scale, Series } from "./data";
+import { gridTicks } from "./grid";
 
 export type View = { domain: Domain; scale: Scale; unit: string };
 export type Plot = {
@@ -14,13 +15,16 @@ export type Box = { x0: number; y0: number; x1: number; y1: number };
 const decimals = new Intl.NumberFormat("pt-BR", { maximumSignificantDigits: 7 });
 const dateTick = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const dayTick = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-export const numberText = (value: number) => decimals.format(value === 0 ? 0 : value);
-function elapsed(value: number, showSeconds: boolean) {
-	const n = Math.round(Math.abs(value)), minutes = String(Math.floor(n / 60) % 60).padStart(2, "0");
-	return `${value < 0 ? "−" : ""}${Math.floor(n / 3600)}:${minutes}${showSeconds ? `:${String(n % 60).padStart(2, "0")}` : ""}`;
+const scientific = new Intl.NumberFormat("pt-BR", { notation: "scientific", maximumSignificantDigits: 5 });
+export const numberText = (value: number) => value && (Math.abs(value) < .0001 || Math.abs(value) >= 1e7) ? scientific.format(value) : decimals.format(value || 0);
+function elapsed(value: number, showSeconds: boolean, fraction = 0) {
+	const scale = 10 ** fraction, ticks = Math.round(Math.abs(value) * scale);
+	const n = Math.floor(ticks / scale), minutes = String(Math.floor(n / 60) % 60).padStart(2, "0");
+	const part = fraction ? `,${String(ticks % scale).padStart(fraction, "0")}` : "";
+	return `${value < 0 ? "−" : ""}${Math.floor(n / 3600)}:${minutes}${showSeconds ? `:${String(n % 60).padStart(2, "0")}${part}` : ""}`;
 }
 export const xText = (config: ChartConfig["x"], value: number) => config.kind === "time" ? new Date(value).toISOString() :
-	config.display === "elapsed" ? elapsed(value, true) : `${numberText(value)}${config.unit ? ` ${config.unit}` : ""}`;
+	config.display === "elapsed" ? elapsed(value, true, Number.isInteger(value) ? 0 : 3) : `${numberText(value)}${config.unit ? ` ${config.unit}` : ""}`;
 
 function transform(scale: Scale) {
 	return scale === "log" ? { val: Math.log, inv: Math.exp } : { val: (x: number) => x, inv: (x: number) => x };
@@ -34,18 +38,11 @@ export function mapper(domain: Domain, start: number, end: number, scale: Scale)
 	};
 }
 
-function ticks(view: View, n: number, duration = false) {
-	const { val, inv } = transform(view.scale);
-	const [lo, hi] = view.domain.map(val);
-	if (view.scale === "linear") {
-		const rough = (hi - lo) / n, magnitude = 10 ** Math.floor(Math.log10(rough));
-		const step = (duration ? [1, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 14400, 21600, 43200, 86400].find(x => x >= rough) : 0) ||
-			[1, 2, 2.5, 5, 10].find(x => x * magnitude >= rough)! * magnitude;
-		const found: number[] = [];
-		for (let k = Math.ceil(lo / step); k <= Math.floor(hi / step) && found.length <= n + 1; k++) found.push(k * step);
-		if (found.length >= 2) return found;
-	}
-	return Array.from({ length: n + 1 }, (_, i) => inv(lo + (hi - lo) * i / n));
+export function plotBounds(width: number, height: number, config: ChartConfig, activeAxis: string) {
+	const others = config.axes.filter(a => a.id !== activeAxis);
+	const additional = width >= 640 ? others.slice(0, Math.floor((width - 540) / 72)) : [];
+	const left = width < 420 ? 58 : 78, right = Math.max(left + 15, width - 55 - additional.length * 72);
+	return { left, right, top: 31, bottom: height - 42, additional };
 }
 
 function runs(points: Point[], domain: Domain, gap = Infinity) {
@@ -70,11 +67,8 @@ export function draw(
 	xView: View, yViews: Map<string, View>, series: Series[], activeAxis: string, cursor?: Cursor, box?: Box,
 ): Plot {
 	// On narrow screens use the active Y axis, not unreadably compressed labels.
-	const others = config.axes.filter(a => a.id !== activeAxis);
-	const additional = width >= 570 ? others.slice(0, Math.floor((width - 480) / 72)) : [];
+	const { left, right, top, bottom, additional } = plotBounds(width, height, config, activeAxis);
 	const displayed = [config.axes.find(a => a.id === activeAxis)!, ...additional];
-	const left = width < 420 ? 61 : 83, right = Math.max(left + 15, width - 19 - additional.length * 72);
-	const top = 31, bottom = height - 42;
 	const xt = mapper(xView.domain, left, right, xView.scale);
 	const yMaps = new Map([...yViews].map(([id, view]) => [id, mapper(view.domain, bottom, top, view.scale)]));
 	const plot: Plot = {
@@ -85,33 +79,47 @@ export function draw(
 	ctx.clearRect(0, 0, width, height);
 	ctx.font = "14px monospace";
 	ctx.strokeStyle = "#293238"; ctx.fillStyle = "#9da9af"; ctx.lineWidth = 1; ctx.setLineDash([]);
+	const stroke = (x1: number, y1: number, x2: number, y2: number, color: string) => {
+		ctx.strokeStyle = color;
+		ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+	};
 	for (const [i, axis] of displayed.entries()) {
 		const view = yViews.get(axis.id)!;
 		const axisX = i === 0 ? left : right + (i - 1) * 72;
 		ctx.textAlign = i === 0 ? "right" : "left";
-		for (const value of ticks(view, 4)) {
+		const { major, minor } = gridTicks(view.domain, view.scale, 4);
+		if (i === 0) for (const value of minor) {
 			const y = yMaps.get(axis.id)!.project(value);
-			ctx.beginPath();
-			ctx.moveTo(i === 0 ? left : axisX, y);
-			ctx.lineTo(i === 0 ? right : axisX + 4, y);
-			ctx.stroke();
+			stroke(left,y,right,y,"#182025");
+		}
+		for (const value of major) {
+			const y = yMaps.get(axis.id)!.project(value);
+			stroke(i === 0 ? left : axisX,y,i === 0 ? right : axisX + 4,y,value === 0 ? "#64727a" : "#293238");
 			ctx.fillText(numberText(value), axisX + (i === 0 ? -7 : 7), y + 4, i === 0 ? left - 9 : 66);
 		}
 		ctx.textAlign = "left";
 		ctx.fillText(view.unit ? `${axis.label} (${view.unit})` : axis.label, i ? axisX + 4 : left, 17, i ? 70 : right - left);
 	}
 	ctx.textAlign = "center";
-	const duration = config.x.display === "elapsed", short = xView.domain[1] - xView.domain[0] < 600;
-	for (const value of ticks(xView, width < 575 ? 3 : 6, duration)) {
+	const span = xView.domain[1] - xView.domain[0], duration = config.x.display === "elapsed", short = span < 600;
+	const time = config.x.kind === "time";
+	const tickLabelWidth = time ? (span >= 86400000 ? 122 : span < 10000 ? 113 : 88) : duration && span < 10 ? 102 : 75;
+	const xticks = gridTicks(xView.domain, xView.scale, Math.max(2, Math.floor((right-left)/tickLabelWidth)), time ? "date" : duration ? "elapsed" : "number");
+	const elapsedFraction = duration && short ? Math.min(6, Math.max(0, -Math.floor(Math.log10(xticks.major[1] - xticks.major[0] || span)))) : 0;
+	for (const value of xticks.minor) {
+		const x = plot.x(value); stroke(x,top,x,bottom,"#182025");
+	}
+	for (const value of xticks.major) {
 		const x = plot.x(value);
-		ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke();
+		stroke(x,top,x,bottom,value === 0 ? "#64727a" : "#293238");
 		const text = config.x.kind === "time"
-			? (xView.domain[1] - xView.domain[0] >= 86400000 ? dayTick : dateTick).format(value)
-			: duration ? elapsed(value, short) : numberText(value);
-		ctx.fillText(text, x, bottom + 18, width < 575 ? 76 : 111);
+			? span < 10000 ? new Date(value).toISOString().slice(11,23)
+				: (span >= 86400000 ? dayTick : dateTick).format(value)
+			: duration ? elapsed(value, short, elapsedFraction) : numberText(value);
+		ctx.fillText(text, Math.min(right - 12, Math.max(left + 12, x)), bottom + 18, tickLabelWidth - 5);
 	}
 	ctx.fillText(config.x.label + (config.x.kind === "time" ? " (UTC)" : duration ? (short ? " (h:min:s)" : " (h:min)") : config.x.unit ? ` (${config.x.unit})` : ""), (left + right) / 2, height - 5, right - left);
-	ctx.strokeRect(left, top, right - left, bottom - top);
+	ctx.strokeStyle = "#293238"; ctx.strokeRect(left, top, right - left, bottom - top);
 
 	ctx.save();
 	ctx.beginPath(); ctx.rect(left, top, right - left, bottom - top); ctx.clip();
@@ -132,7 +140,16 @@ export function draw(
 		}
 		const width = Math.ceil(right - left);
 		const special = item.type === "band" || item.type === "whisker" || item.type === "scatter" || item.type === "stem";
-		const groups = special ? runs(item.points, xView.domain, item.gap)
+		const evaluate = "evaluate" in item ? item.evaluate : undefined;
+		const from = Math.max(xView.domain[0], item.points[0]?.x ?? Infinity);
+		const to = Math.min(xView.domain[1], item.points.at(-1)?.x ?? -Infinity);
+		const groups = !special && evaluate && to > from &&
+			upperBound(item.points,to)-lowerBound(item.points,from) < width * 1.5
+			? [Array.from({ length: Math.max(2,width*2) }, (_,i) => {
+				const x = from + (to-from)*i/Math.max(1,width*2-1);
+				return {x,y:evaluate(x)} satisfies Point;
+			})]
+			: special ? runs(item.points, xView.domain, item.gap)
 			: lineBuckets(item.points, xView.domain, width, t => plot.x(t) - left, item.gap);
 		for (const group of groups) {
 			if (item.type === "stem") {

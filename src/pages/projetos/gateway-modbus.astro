@@ -1,0 +1,295 @@
+---
+import ModbusHistoryLayout from "../../components/ModbusHistoryLayout.astro";
+import EditorialImage from "../../components/EditorialImage.astro";
+import ImageLightbox from "../../components/ImageLightbox.astro";
+import LineageGraph from "../../components/LineageGraph.astro";
+import InteractiveChart from "../../components/InteractiveChart.astro";
+import { mmw03Communication } from "../../data/gateway-records";
+import { urp6000HistoricalPower } from "../../data/grid-export-record";
+import { getProject } from "../../data/projects";
+
+const project = getProject("gateway-modbus");
+if (!project?.page || !project.repository) throw new Error("Dados do projeto Gateway Modbus não encontrados.");
+const tunnel = getProject("tunel-rtu-tcp");
+const grid = getProject("grid-export-lab");
+const curveLab = getProject("curve-lab");
+const { repository } = project;
+const source = `${repository}/blob/main`;
+const dtsu = `${source}/devices/dtsu666`;
+const mmw = `${source}/devices/mmw03`;
+const urp = `${source}/devices/urp6000`;
+const gatewayArchive = "https://github.com/akioShaolin/grid-export-lab/blob/c7c7674dc12fce81c1b2ef3026a0012d55c28e2d/03-inverter-gateway";
+const mmw03Manual = "https://static.weg.net/medias/downloadcenter/hba/h6c/WEG-multimedidor-MMW03-CH-manual-do-usuario-10006647116-pt.pdf";
+const photos = "/images/modbus-gateway";
+---
+
+<ModbusHistoryLayout {project} {repository}>
+	<figure class="history-cover" slot="cover">
+		<img src={project.image} alt="Antena externa com cabo entrando pela lateral de um painel elétrico" width="720" height="408" />
+		<figcaption>A qualidade do sinal passou a ser uma variável importante para manter a conexão do Gateway estável.</figcaption>
+	</figure>
+
+	<section class="history-chapter" aria-labelledby="gateway">
+		<p class="history-code">01 / A MUDANÇA DE PAPEL</p>
+		<div class="history-body">
+			<h2 id="gateway">Quando um túnel se torna um gateway.</h2>
+			<p>Durante meus trabalhos com sistemas de energia solar fotovoltaica, uma necessidade frequente era obter informações de equipamentos instalados longe do computador ou do sistema de controle. Medidores de energia e relés de proteção disponibilizavam grandezas elétricas por meio do protocolo Modbus RTU, utilizando a interface RS485. Essas informações podiam servir tanto para monitoramento quanto para aplicações de <em>grid zero</em> e <em>limitação de exportação</em>, nas quais a potência dos inversores precisava ser ajustada de acordo com as condições da instalação.</p>
+			<p>O problema era fazer essas informações chegarem até onde seriam utilizadas. Nem sempre havia um caminho simples para instalar novos cabos de comunicação, embora muitas instalações já contassem com uma infraestrutura de rede. Uma das soluções que experimentei foi o {tunnel?.path ? <a href={tunnel.path}>Túnel RTU sobre TCP</a> : "Túnel RTU sobre TCP"}, no qual dois SolarView uBox transportavam os quadros Modbus RTU de uma extremidade à outra. A comunicação chegou a funcionar, mas os atrasos e as perdas de respostas mostraram que transportar cada solicitação pela rede não era tão simples quanto parecia.</p>
+			<p>Foi então que comecei a explorar uma abordagem diferente. Em vez de fazer o computador ou o controlador enviar cada pergunta até o equipamento distante, por que não deixar um ESP8266 próximo dele, realizando as leituras diretamente pelo RS485? O dispositivo poderia consultar os registradores periodicamente, guardar os valores mais recentes e disponibilizá-los pela rede. Assim, um programa Python poderia buscar essas informações sem precisar iniciar uma nova comunicação serial a cada consulta.</p>
+			<p>Essa mudança abriu caminho para os experimentos que reuni no Gateway Modbus. Passei a trabalhar com diferentes equipamentos, como os medidores DTSU666 e MMW03 e o relé de proteção URP6000, cada um com seus próprios registradores e particularidades. O desafio deixou de ser apenas transportar os dados: agora era necessário entender o que cada equipamento fornecia, como organizar as leituras e como disponibilizá-las de maneira útil para outras aplicações.</p>
+			<dl class="history-comparison" id="comparacao">
+				<div><dt>Ponte serial</dt><dd>Repassa bytes de uma porta para outra. Não precisa interpretar o pedido.</dd></div>
+				<div><dt>Túnel RTU sobre TCP</dt><dd>Carrega o quadro original. Quem decide o que ler ou escrever continua fora do túnel.</dd></div>
+				<div><dt>Gateway de aplicação</dt><dd>Executa operações perto do equipamento. Pode atender a um comando ou fazer leituras por conta própria.</dd></div>
+			</dl>
+			<p>O que mudou não foi só a forma de usar o TCP. Foi quem passou a decidir e executar a operação no RS485.</p>
+		</div>
+	</section>
+
+	<section class="history-chapter" aria-labelledby="comandos">
+		<p class="history-code">02 / COMANDOS NO LOCAL</p>
+		<div class="history-body">
+			<h2 id="comandos">De mandar um quadro a pedir uma ação.</h2>
+			<p>Nos testes que deram origem ao {grid?.path ? <a href={grid.path}>Grid Export Lab</a> : "Grid Export Lab"}, o computador ainda calculava o limite de geração. Mas, no <a href={`${gatewayArchive}/v1-command-only/station/station.ino`}><code>station</code></a>, ele já não precisava montar o quadro serial: mandava um comando em texto e o ESP8266 fazia a escrita Modbus RTU no inversor.</p>
+			<p>No <a href={`${gatewayArchive}/v2-command-feedback/station2/station2.ino`}><code>station2</code></a>, os pedidos passaram por uma fila e entrou a leitura de retorno. Eu conseguia distinguir o limite que o inversor informava da potência ativa que ele media naquele instante. Um pedido aceito, um limite lido de volta e uma potência medida são três coisas diferentes. Nenhum desses sketches fazia varredura periódica por conta própria: ainda era preciso um pedido remoto.</p>
+			<p>Esse serviço recebia texto; não era um servidor Modbus TCP. Os dois sketches ficam na revisão histórica do Grid Export Lab.</p>
+		</div>
+	</section>
+
+	<section class="history-chapter" aria-labelledby="leituras">
+		<p class="history-code">03 / A ÚLTIMA LEITURA</p>
+		<div class="history-body">
+			<h2 id="leituras">O medidor continuou longe. A leitura ficou perto.</h2>
+			<p>No túnel, eu precisava que todo pedido atravessasse a rede e que a resposta voltasse a tempo. Para acompanhar um medidor de longe, dava para separar as duas coisas: deixar a consulta perto do equipamento e usar a rede só para buscar o que já tinha sido lido. Foi o que experimentei com o <strong>CHINT DTSU666</strong>, o <strong>WEG MMW03</strong> e o relé <strong>PEXTRON URP6000</strong>.</p>
+			<figure class="gateway-equipment" aria-labelledby="gateway-equipment-caption">
+				<div class="gateway-equipment__grid">
+					<EditorialImage
+						src={`${photos}/dtsu666/instalado.webp`}
+						alt="Medidor CHINT DTSU666 montado no painel, com cabos ligados aos bornes"
+						caption="CHINT DTSU666"
+						fit="contain"
+					/>
+					<EditorialImage
+						src={`${photos}/mmw03/medidor-no-painel.webp`}
+						alt="Multimedidor WEG MMW03 instalado na porta de um painel"
+						caption="WEG MMW03"
+						fit="contain"
+					/>
+					<EditorialImage
+						src={`${photos}/urp6000/urp6000-5-no-painel.webp`}
+						alt="Relé PEXTRON URP6000-5 abaixo dos botões e sinalizadores do painel"
+						caption="PEXTRON URP6000"
+						fit="contain"
+					/>
+				</div>
+				<figcaption id="gateway-equipment-caption">Os três equipamentos com que testei a aquisição pelo Gateway: a consulta era feita junto ao aparelho, e o resultado ficava disponível pela rede.</figcaption>
+			</figure>
+			<p>O ESP fazia as consultas em ciclos pelo RS485 e mantinha na memória o último conjunto de valores lidos. Do computador, eu podia buscar esse retrato por Modbus TCP ou guardá-lo em CSV. Cada consulta remota buscava o que já estava no Gateway, sem iniciar outra conversa serial. O histórico, quando eu queria guardar um, ficava no computador.</p>
+			<figure class="history-route" style="--route-columns: 3">
+				<figcaption>ARQUITETURA DE LEITURA — DO MEDIDOR À CONSULTA REMOTA</figcaption>
+				<ol>
+					<li><strong>Medidor local</strong><span>Responde pelo RS485.</span></li>
+					<li><strong>Gateway</strong><span>Consulta em ciclos e mantém a última leitura.</span></li>
+					<li><strong>Cliente remoto</strong><span>Busca o valor e o estado da leitura pela rede.</span></li>
+				</ol>
+			</figure>
+			<p>Aí veio outra pergunta: se o computador recebeu um número, o medidor acabou de responder? O mesmo valor podia aparecer porque a grandeza não mudou ou porque a leitura ficou parada na memória. Precisei estudar como juntar as pistas: o <code>SEQ</code> (sequência) ajudava a perceber quando o conjunto tinha sido atualizado; o <code>AGE</code> indicava quanto tempo havia passado desde a atualização; e o estado da comunicação ajudava a saber se o Gateway ainda marcava aquela leitura como válida. Receber uma resposta pela rede não era a mesma coisa que receber um dado recente.</p>
+			<p>Também passei a prestar mais atenção na antena e na qualidade do enlace sem fio. A rede já não participava de cada troca no RS485, mas ainda era o caminho para eu chegar aos dados. Se o sinal oscilasse, eu podia ficar sem acesso à leitura de longe, mesmo com o ESP trabalhando junto ao equipamento.</p>
+			<p>Do lado do ESP, o mapa de leitura continuava no firmware. Se eu quisesse acompanhar outros registradores, precisava voltar ao sketch e gravar o ESP8266 de novo.</p>
+		</div>
+	</section>
+
+	<section class="history-chapter" aria-labelledby="dtsu666">
+		<p class="history-code">04 / CHINT DTSU666</p>
+		<div class="history-body">
+			<h2 id="dtsu666">Do primeiro quadro à leitura que se repetia sozinha.</h2>
+			<p>No <a href={`${source}/sketches/dtsu666-rtu-study/dtsu666-rtu-study.ino`}>primeiro estudo</a>, eu montava o pedido RTU, colocava o CRC no fim e deixava a depuração numa segunda porta serial. Era um jeito de separar o que eu queria imprimir do que o medidor precisava receber. No <a href={`${dtsu}/firmware/dtsu666_tcp/dtsu666_tcp.ino`}>sketch seguinte</a>, a pergunta já não era só se eu conseguia uma resposta: eu queria que a caixa ao lado do medidor repetisse o trabalho sem eu pedir.</p>
+			<div class="history-evidence gateway-photo-pair">
+				<EditorialImage
+					src={`${photos}/dtsu666/circuito-interno.webp`}
+					alt="DTSU666 aberto na bancada, com as placas, o visor e os bornes à vista"
+					caption="Vista do circuito interno do DTSU666 durante os estudos de bancada."
+					fit="contain"
+				/>
+				<EditorialImage
+					src={`${photos}/dtsu666/etiqueta-rs485.webp`}
+					alt="Etiqueta CHINT e Fox ESS no DTSU666, com o diagrama trifásico a quatro fios e os bornes 24 e 25 do RS485"
+					caption="Etiqueta lateral do DTSU666. Ela indica onde ligar o RS485; os endereços de leitura vêm do manual."
+					fit="contain"
+				/>
+			</div>
+			<p>O ESP passou a conferir a identificação e a relação do transformador de corrente antes da leitura cíclica. Ele copiava as palavras dos blocos para um espelho Modbus TCP, com estado, sequência e idade. Dois dos blocos acabaram consultando a mesma faixa. O segundo não acrescentava outro conjunto de dados; podia atualizar de novo os mesmos registradores.</p>
+			<p>Do computador, o <a href={`${dtsu}/collectors/tcpdata.py`}><code>tcpdata.py</code></a> explorava o espelho e o <a href={`${dtsu}/collectors/tcpdata2.py`}><code>tcpdata2.py</code></a> registrava os resultados em CSV. Usei a ideia para acompanhar o DTSU666 de longe por um período prolongado. O código-fonte recuperado mostra esse arranjo, mas não identifica a versão exata que ficou gravada no aparelho durante o acompanhamento.</p>
+			<figure class="gateway-flow">
+				<picture>
+					<source media="(prefers-reduced-motion: reduce)" srcset={`${photos}/dtsu666/fluxo-medidor-solarview-estatico.webp`} />
+					<img
+						src={`${photos}/dtsu666/fluxo-medidor-solarview.webp`}
+						alt="O SolarView, ao centro, consulta o medidor DTSU666 pelo RS485. À direita, o computador lê os dados que o SolarView mantém em memória."
+						width="414"
+						height="220"
+						loading="lazy"
+						decoding="async"
+					/>
+				</picture>
+				<figcaption>Ilustração da leitura remota: o SolarView consulta o DTSU666 pelo RS485, e o computador busca os dados espelhados por Modbus TCP.</figcaption>
+			</figure>
+			<div class="history-evidence gateway-photo-pair gateway-photo-pair--mixed">
+				<EditorialImage
+					src={`${photos}/dtsu666/ensaio-dtsu-ddsu.webp`}
+					alt="Medidor DDSU666 à esquerda e DTSU666 à direita, com a fiação da montagem entre eles"
+					caption="Montagem de ensaio com os medidores DDSU666 e DTSU666."
+					fit="contain"
+				/>
+			</div>
+		</div>
+	</section>
+
+	<section class="history-chapter" aria-labelledby="mmw03">
+		<p class="history-code">05 / WEG MMW03</p>
+		<div class="history-body">
+			<h2 id="mmw03">Antes de chamar de medida, eu tinha palavras.</h2>
+			<p>Reaproveitei a ideia do espelho para o MMW03. No <a href={`${mmw}/firmware/mmw03/mmw03.ino`}>firmware</a>, mudei os blocos que o ESP consultava e passei a anunciar o serviço na rede por mDNS. O <a href={`${mmw}/collectors/data.py`}>coletor Python</a> encontrava o gateway, lia os registradores e gravava as palavras em decimal no CSV. Um <a href={`${mmw}/collectors/status.py`}>script separado</a> consultava só o diagnóstico da comunicação. A comunicação funcionava, mas ainda faltava uma parte importante: transformar aqueles valores brutos em grandezas que eu pudesse interpretar, como tensão, corrente e potência.</p>
+			<p>Essa etapa acabou ficando inacabada. Eu ainda precisava estudar melhor a representação dos dados, combinar as palavras dos registradores e aplicar as conversões previstas no mapa do medidor. O <a href={mmw03Manual}>manual do MMW03-CH</a>, por exemplo, descreve a identificação do modelo como um campo de 32 bits, mas o sketch recuperado compara apenas a primeira palavra com uma constante armazenada em 16 bits. Era mais um detalhe que precisava de atenção. Na época, avancei bastante na aquisição, mas não cheguei a concluir a decodificação para apresentar as medições de forma legível.</p>
+			<p>Comecei gravando o CSV a cada segundo. Quando o tamanho dos arquivos começou a pesar no computador, alterei o intervalo do mesmo coletor Python para um minuto. O registro da fase inicial chegou a <strong>226.286 linhas</strong> e inclui um intervalo de mais de um dia sem registros. Mesmo com todo esse volume de dados, ainda havia trabalho pela frente: conseguir armazenar milhares de leituras era uma coisa; transformá-las em informações úteis era outra.</p>
+			<InteractiveChart
+				compact
+				title="O ritmo da coleta do MMW03"
+				description="Resumo por hora a partir do início do arquivo. Zero linhas indica ausência de registro; o percentual fica em branco nessa janela. Estado válido é o bit gravado pelo gateway, não uma medida elétrica."
+				config={mmw03Communication}
+			/>
+			<p>O repositório também guarda o <a href={`${mmw}/analysis/README.md`}>método usado para resumir o registro nesse gráfico</a>.</p>
+		</div>
+	</section>
+
+	<section class="history-chapter" aria-labelledby="urp6000">
+		<p class="history-code">06 / PEXTRON URP6000</p>
+		<div class="history-body">
+			<h2 id="urp6000">O relé passou a alimentar outro projeto.</h2>
+			<p>No URP6000, reaproveitei um SolarView para levar à rede as medidas do ponto de conexão. O que o <a href={grid?.path ?? "/projetos/grid-export-lab/"}>Grid Export Lab</a> fazia com elas era outro trabalho: registrar, calcular a correção e decidir o que pedir aos inversores.</p>
+			<div class="history-evidence gateway-photo-pair">
+				<EditorialImage
+					src={`${photos}/urp6000/urp6000-5-detalhe.webp`}
+					alt="Detalhe do visor, do teclado frontal e dos indicadores ao redor do relé URP6000-5"
+					caption="Vista aproximada do URP6000-5 e dos indicadores do painel."
+					fit="contain"
+				/>
+			</div>
+			<p>Os primeiros firmwares espelhavam blocos do relé. Na v3, o diagnóstico ficava em uma faixa; na v4, mudou de lugar e ganhou leituras de frequência. A v5 recuperada servia um bloco contíguo de teste com o RTU desligado. A v6 voltou à aquisição local e servia tanto o espelho quanto um bloco contíguo, além de diagnóstico ampliado, configuração em memória e atualização via navegador.</p>
+			<p>Na instalação, usei o <a href={`${urp}/gateway-v6/firmware/urp6000TCP_v6/urp6000TCP_v6.ino`}>firmware gateway v6</a>. Nos códigos que ficaram guardados, o coletor Python e a v6 usam o mesmo endereço para o bloco, mas a potência começa em posições diferentes. Não lembro qual revisão do coletor estava rodando com o gateway v6. O <a href={`${urp}/README.md`}>índice do URP6000</a> reúne os firmwares, coletores e o painel web por etapa.</p>
+			<InteractiveChart
+				compact
+				title="Uma das medidas que entravam no controle"
+				description="Potência total no ponto de conexão durante o ensaio de 17/03/2026. Série suavizada, em tempo decorrido. As faixas marcam lacunas na série bruta."
+				config={urp6000HistoricalPower}
+			/>
+			{curveLab?.path && <p>No <a href={curveLab.path}>CURVE LAB</a>, esse mesmo registro pode ser comparado com a série bruta, o setpoint e a potência do inversor. Aqui deixei só a medida do ponto de conexão, para não confundir o que o relé lia com o que a malha calculava.</p>}
+		</div>
+	</section>
+
+	<section class="history-chapter" aria-labelledby="meter-smart-gateway">
+		<p class="history-code">07 / METER SMART GATEWAY</p>
+		<div class="history-body">
+			<h2 id="meter-smart-gateway">E se houvesse um medidor diferente em cada ponta?</h2>
+			<p>Depois de experimentar a leitura e o espelhamento de registradores, comecei a imaginar uma aplicação mais ambiciosa. Os medidores de diferentes fabricantes possuíam mapas próprios, e isso limitava a compatibilidade com inversores e controladores que esperavam um modelo específico. E se fosse possível fazer um equipamento se apresentar como outro, independentemente da marca?</p>
+
+			<p>A ideia era utilizar dois uBox. Um deles seria configurado para consultar um medidor real, como o MMW03, enquanto o outro responderia pelo RS485 como se fosse um DTSU666. Entre os dois, a comunicação TCP transportaria os valores em um formato comum. Para isso, eu precisaria estudar os mapas de registradores, interpretar as grandezas e desenvolver as conversões necessárias para que cada ponta entendesse os mesmos dados.</p>
+			<figure class="history-route" style="--route-columns: 4">
+				<figcaption>EXEMPLO DE ARQUITETURA PENSADA — NÃO IMPLEMENTADA DE PONTA A PONTA</figcaption>
+				<ol>
+					<li><strong>MMW03 real</strong><span>Medidor consultado em RS485.</span></li>
+					<li><strong>uBox leitor</strong><span>Entenderia o mapa do medidor real.</span></li>
+					<li><strong>Rede</strong><span>Levaria dados num formato comum.</span></li>
+					<li><strong>DTSU666 virtual</strong><span>Outro uBox responderia no mapa esperado pelo cliente.</span></li>
+				</ol>
+			</figure>
+			<p>Cheguei a pensar em uma interface que permitisse selecionar equipamentos como DTSU666, MMW03 e URP6000. Entretanto, <strong>o Meter Smart Gateway não passou da fase de rascunho</strong>. Não desenvolvi os perfis individuais dos medidores, nem concluí a padronização dos dados ou a emulação entre equipamentos. Era uma ideia que ainda exigiria bastante estudo e programação. Acabei deixando o projeto de lado, mas guardei os rascunhos porque a proposta continuava interessante: permitir que equipamentos de fabricantes diferentes se comunicassem sem depender de uma compatibilidade originalmente prevista entre eles. O GitHub traz uma <a href={`${source}/prototypes/meter-smart-gateway/README.md`}>descrição das versões do protótipo</a>.</p>
+		</div>
+	</section>
+
+	<section class="history-chapter" aria-labelledby="depois">
+		<p class="history-code">08 / O QUE FICOU</p>
+		<div class="history-body">
+			<h2 id="depois">Mais do que transportar dados.</h2>
+			<p>O que começou como uma tentativa de facilitar a comunicação entre equipamentos acabou me ensinando bastante sobre aquisição de dados. Aos poucos, fui entendendo que não bastava receber um valor pela rede. Era importante saber de onde ele vinha, quando havia sido atualizado e o que fazer quando a comunicação falhasse.</p>
+			<p>A mudança mais importante foi separar a leitura do equipamento da consulta feita pelo computador. Com o ESP8266 realizando as operações Modbus RTU localmente, eu podia manter as últimas informações disponíveis pela rede e acompanhar seu estado por meio de indicadores como sequência e idade dos dados. Essa arquitetura também tinha limitações, mas abriu possibilidades que o túnel original não oferecia.</p>
+			<p>Nem todas as ideias chegaram a ser concluídas. O Meter Smart Gateway permaneceu como uma proposta, e algumas implementações ainda tinham problemas que eu gostaria de resolver. Mesmo assim, os experimentos com DTSU666, MMW03 e URP6000 deixaram ferramentas, códigos e conhecimentos que pude aproveitar em outros trabalhos, especialmente no <strong>Grid Export Lab</strong>, no qual as medições passaram a fazer parte de um sistema de monitoramento e controle de geração.</p>
+			<p>O <a href={repository}>acervo do Gateway no GitHub</a> ficou como mais uma etapa dessa evolução: comecei tentando transportar uma comunicação que já existia e terminei explorando maneiras de adquirir, organizar e disponibilizar as informações diretamente na origem.</p>
+		</div>
+	</section>
+	<LineageGraph currentId={project.id} />
+	<ImageLightbox slot="after-main" />
+</ModbusHistoryLayout>
+
+<style>
+	.gateway-equipment__grid {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 16px;
+	}
+
+	.gateway-equipment__grid :global(figure) {
+		margin: 0;
+	}
+
+	.gateway-equipment__grid :global(.editorial-image__trigger img) {
+		height: clamp(210px, 26vw, 330px);
+	}
+
+	.gateway-equipment > figcaption,
+	.gateway-flow > figcaption {
+		margin-top: 14px;
+		color: var(--muted);
+		font: .875rem/1.5 "Courier New", monospace;
+	}
+
+	.gateway-flow {
+		max-width: 480px;
+	}
+
+	.gateway-flow picture,
+	.gateway-flow img {
+		display: block;
+	}
+
+	.gateway-flow picture {
+		border: 1px solid var(--line);
+	}
+
+	.gateway-flow img {
+		width: 100%;
+		height: auto;
+	}
+
+	.gateway-photo-pair {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.gateway-photo-pair--mixed {
+		grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+	}
+
+	.gateway-photo-pair :global(.editorial-image__trigger img) {
+		height: clamp(280px, 38vw, 420px);
+	}
+
+	@media (max-width: 620px) {
+		.gateway-equipment__grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.gateway-equipment__grid :global(.editorial-image__trigger img) {
+			height: auto;
+			max-height: 340px;
+		}
+
+		.gateway-photo-pair {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.gateway-photo-pair :global(.editorial-image__trigger img) {
+			height: auto;
+			max-height: 480px;
+		}
+	}
+</style>

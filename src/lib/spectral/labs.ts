@@ -2,6 +2,9 @@ import { TAU, fft2, aliasOf, beatFrequency, beatsAt, centroid, cycleBeats, neutr
 import type { Partial, Shape, Window } from "./math";
 import { cyan, violet, orange, lime, gray, fmt, sample, plot, updatePlots } from "./plot";
 import type { Trace, XY } from "./plot";
+import { currentAudioOwner, listeningFrequencies, MOBILE_LISTENING_OFFSET, startLabAudio, stopLabAudio, updateLabAudio } from "./audio";
+
+export { stopLabAudio } from "./audio";
 
 type Field = [id: string, label: string, value: number, min: number, max: number, step?: number, direct?: boolean] |
 	[id: string, label: string, value: string, options: [string,string][]];
@@ -11,9 +14,12 @@ const windows: [string,string][] = [["rect","Retangular"],["hann","Hann periódi
 const colors=[cyan,orange,violet,lime,gray,"#ff8eae","#8be8cb","#ebdc9b"];
 const report=(text:string)=>{const p=document.createElement("p");p.className="spectral-result";p.textContent=text;return p;};
 const line=(samples:XY[], color:string,label:string,dash=false):Trace=>({samples,color,label,dash});
+const curve=(from:number,to:number,count:number,f:(x:number)=>number,color:string,label:string,dash=false):Trace=>
+	({...line(sample(from,to,count,f),color,label,dash),evaluate:f});
 const bars=(terms:Partial[],f=1):Trace=>({samples:terms.map(p=>[p.k*f,Math.abs(p.amplitude)]),color:cyan,label:"Amplitude",mode:"bars"});
 
-function controls(root: HTMLElement, fields: Field[], draw: (v:Values, stage:DocumentFragment)=>void, actions?: Record<string,(v:Values,input:Map<string,HTMLInputElement|HTMLSelectElement>)=>void>) {
+function controls(root: HTMLElement, fields: Field[], draw: (v:Values, stage:DocumentFragment)=>void, actions?: Record<string,(v:Values,input:Map<string,HTMLInputElement|HTMLSelectElement>)=>void>, live?: (v:Values)=>void,
+	prepare?: (input:Map<string,HTMLInputElement|HTMLSelectElement>, direct:Map<string,HTMLInputElement>)=>void) {
 	const panel=document.createElement("div"), stage=document.createElement("div");
 	panel.className="spectral-controls";
 	stage.className="spectral-output";
@@ -57,13 +63,15 @@ function controls(root: HTMLElement, fields: Field[], draw: (v:Values, stage:Doc
 	const values=()=>Object.fromEntries([...input].map(([id,elem])=>[id,elem.value]));
 	let frame=0;
 	const render=()=>{
+		prepare?.(input,directFields);
+		const v=values();
+		for(const [id,out] of descriptions) {out.value=fmt(Number(v[id]),3);input.get(id)?.setAttribute("aria-valuetext",out.value);}
+		for(const [id,field] of directFields) if (field !== document.activeElement) field.value = v[id];
+		live?.(v);
 		cancelAnimationFrame(frame);
 		frame=requestAnimationFrame(()=>{
-			if(!root.isConnected || root.closest("[hidden]"))return;
+			if(!root.isConnected)return;
 			try{
-				const v=values();
-				for(const [id,out] of descriptions) {out.value=fmt(Number(v[id]),3);input.get(id)?.setAttribute("aria-valuetext",out.value);}
-				for(const [id,field] of directFields) if (field !== document.activeElement) field.value = v[id];
 				const draft = document.createDocumentFragment();
 				draw(v,draft);
 				updatePlots(stage,draft);
@@ -104,7 +112,7 @@ function reconstruction(root:HTMLElement) {
 			report(`${terms.length} termos · maior ordem ${max} · componente contínua (DC) ${fmt(dc,3)}. Ordens relativas à senoide de referência.`),
 			plot("Forma ideal e aproximação","Fração do período","Amplitude",[
 				line(sample(...t,720,x=>reference(shape,TAU*x,duty)),gray,"Alvo (tracejado)",true),
-				line(sample(...t,720,x=>wave(TAU*x,terms,dc)),cyan,"Soma parcial")],t,[-1.45,1.45]),
+				curve(...t,720,x=>wave(TAU*x,terms,dc),cyan,"Soma parcial")],t,[-1.45,1.45]),
 			plot("Espectro da soma","Ordem k","Amplitude de pico",[bars([{k:0,amplitude:dc,phase:0},...terms])],[0,Math.max(4,max+.5)],[0,1.35]),
 		);
 	});
@@ -123,8 +131,8 @@ function synthesizer(root:HTMLElement) {
 		const distortion=thd(p);
 		out.append(report(distortion==null?"THD sem definição: fundamental nula.":`THD até a 8ª ordem (sem DC): ${fmt(distortion*100)}%.`),
 			plot("Soma e componentes ativos","Tempo (ms)","Amplitude",[
-				...p.filter(a=>a.amplitude>0).map(a=>line(sample(0,span,400,t=>wave(t*TAU*hz/1000,[a])),colors[a.k-1],`${a.k}ª`,true)),
-				line(sample(0,span,480,t=>wave(t*TAU*hz/1000,p,dc)),cyan,"Soma"),
+				...p.filter(a=>a.amplitude>0).map(a=>curve(0,span,400,t=>wave(t*TAU*hz/1000,[a]),colors[a.k-1],`${a.k}ª`,true)),
+				curve(0,span,480,t=>wave(t*TAU*hz/1000,p,dc),cyan,"Soma"),
 			],[0,span]),
 			plot("Espectro unilateral","Frequência (Hz)","Amplitude",[bars([{ k:0, amplitude:dc,phase:0 },...p],hz)],[0,8.3*hz]));
 	},{
@@ -133,64 +141,24 @@ function synthesizer(root:HTMLElement) {
 	});
 }
 
-let audioContext:AudioContext|undefined, playing:AudioBufferSourceNode|undefined, envelope:GainNode|undefined, audioEpoch=0;
-let audioOwner: HTMLElement | undefined;
-let audioReadyAt=0;
-export function stopLabAudio() {
-	audioEpoch++;
-	audioOwner=undefined;
-	if(!playing||!envelope||!audioContext)return;
-	const time=audioContext.currentTime;
-	audioReadyAt=Math.max(audioReadyAt,time+.065);
-	envelope.gain.cancelScheduledValues(time);
-	envelope.gain.setTargetAtTime(0,time,.012);
-	try{playing.stop(time+.065);}catch{/* Playback has already ended. */}
-	playing=undefined;
-}
-async function playLabSignal(owner:HTMLElement, seconds:number, fill:(pcm:Float32Array, rate:number)=>void, volume=()=>1) {
-	stopLabAudio();
-	audioOwner=owner;
-	for(const video of document.querySelectorAll<HTMLVideoElement>("[data-spectral-article] video")) video.pause();
-	const token=audioEpoch;
-	audioContext??=new AudioContext();
-	const ctx=audioContext;
-	await ctx.resume();
-	if(token!==audioEpoch || document.hidden || !owner.isConnected)return;
-	const n=Math.round(ctx.sampleRate*seconds);
-	const buf=ctx.createBuffer(1,n,ctx.sampleRate),pcm=buf.getChannelData(0);
-	fill(pcm,ctx.sampleRate);
-	const source=ctx.createBufferSource(), amp=ctx.createGain();
-	source.buffer=buf;source.connect(amp);amp.connect(ctx.destination);
-	amp.gain.value=volume();
-	playing=source;envelope=amp;
-	source.onended=()=>{source.disconnect();amp.disconnect();if(playing===source){playing=undefined;audioOwner=undefined;}};
-	source.start(Math.max(ctx.currentTime,audioReadyAt));
-}
-
-function listen(owner:HTMLElement, f:number, terms:Partial[], attack:number, decay:number, volume:number) {
-	return playLabSignal(owner, 1.35, (pcm, rate) => {
-		const p=terms.filter(t=>t.k*f<rate/2);
-		const level=phaseRMS(p.map(t=>t.amplitude))/Math.SQRT2;
-		const peakBound=p.reduce((s,t)=>s+Math.abs(t.amplitude),0);
-		const gain=level>0?Math.min(.25/level,.75/peakBound)*volume:0;
-		for(let i=0;i<pcm.length;i++){
-			const t=i/rate;
-			const fade=Math.min(1,t/attack,(pcm.length-i)/(rate*.08))*Math.exp(-t/decay);
-			pcm[i]=wave(TAU*f*t,p)*gain*fade;
-		}
-	});
-}
-
 function beats(root:HTMLElement) {
+	const preferredPlayback = matchMedia("(pointer: coarse) and (hover: none)").matches ? "mobile" : "original";
+	const noteRange = { min:80, max:160 };
+	let offset = 0;
 	const status=document.createElement("p");
 	status.className="spectral-audio-status"; status.setAttribute("role","status");
-	status.textContent="Som sintético opcional. Comece com o volume baixo. Para ouvir novas frequências, toque novamente.";
-	const volume = () => Number(inputs.get("volume")!.value) / 100;
+	status.textContent="Se os graves ficarem baixos, escolha a faixa mais audível. Ela sobe as duas notas sem alterar o ritmo dos batimentos.";
+	const clock=document.createElement("p"), listening=document.createElement("p");
+	clock.className=listening.className="spectral-audio-status spectral-audio-readout";
+	const time=(seconds:number|null)=>{clock.textContent=seconds===null?"Reprodução parada.":seconds===0?"Reprodução concluída.":`Reprodução: ${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")} restantes`;};
+	time(null);
+	const sound=(v:Values)=>({kind:"beats" as const,frequencies:[num(v,"f1"),num(v,"f2")] as const,volume:num(v,"volume")/100});
 	const inputs = controls(root,[
-		["mode","Exemplo","notes",[["notes","Duas notas · 110 e 112 Hz"],["cycles","Ciclos de 40 e 50 minutos"]]],
-		["f1","Referência (Hz)",110,80,160,.1,true],
-		["f2","Segunda nota (Hz)",112,80,160,.1,true],
-		["volume","Volume geral (%)",25,0,100],
+		["mode","Exemplo","notes",[["notes","Duas notas"],["cycles","Ciclos de 40 e 50 minutos"]]],
+		["f1","Referência (Hz)",110,noteRange.min,noteRange.max,.1,true],
+		["f2","Segunda nota (Hz)",112,noteRange.min,noteRange.max,.1,true],
+		["volume","Volume geral (%)",preferredPlayback === "mobile" ? 60 : 75,0,100],
+		["playback","Escuta",preferredPlayback,[["original","Frequências originais"],["mobile","Faixa mais audível"]]],
 		["p1","Período A (min)",40,30,60,1,true],
 		["p2","Período B (min)",50,30,60,1,true],
 	],(v,out)=>{
@@ -221,28 +189,47 @@ function beats(root:HTMLElement) {
 		const n=Math.ceil(span*Math.max(f1,f2)*12)+1;
 		out.append(report(rate ? `Diferença: ${fmt(rate)} Hz · ${fmt(rate)} batimentos/s · período: ${fmt(1/rate,3)} s.` : "Diferença: 0 Hz · em uníssono: sem batimento e sem período de batimento."),
 			plot("As duas notas de perto","Tempo (ms)","Amplitude relativa",[
-				line(sample(0,45,480,t=>Math.sin(TAU*f1*t/1000)),cyan,"Referência"),
-				line(sample(0,45,480,t=>Math.sin(TAU*f2*t/1000)),orange,"Segunda nota",true),
+				curve(0,45,480,t=>Math.sin(TAU*f1*t/1000),cyan,"Referência"),
+				curve(0,45,480,t=>Math.sin(TAU*f2*t/1000),orange,"Segunda nota",true),
 			],[0,45],[-1.12,1.12]),
 			plot("Soma e envelopes da amplitude","Tempo (s)","Amplitude relativa",[
-				line(sample(0,span,n,t=>beatsAt(t,f1,f2).sum),cyan,"Sinal somado"),
+				curve(0,span,n,t=>beatsAt(t,f1,f2).sum,cyan,"Sinal somado"),
 				line(sample(0,span,600,t=>beatsAt(t,f1,f2).amplitude),violet,"Envelope superior",true),
 				line(sample(0,span,600,t=>-beatsAt(t,f1,f2).amplitude),gray,"Envelope inferior",true),
 			],[0,span],[-2.15,2.15]));
 	},{
-		"Ouvir duas notas":v=>{ if(v.mode!=="notes")return; void playLabSignal(root,12,(pcm, rate)=>{
-			const f1=num(v,"f1"), f2=num(v,"f2");
-			for(let i=0;i<pcm.length;i++) pcm[i]=.075*beatsAt(i/rate,f1,f2).sum*Math.min(1,i/(rate*.05),(pcm.length-i)/(rate*.12));
-		},volume).catch(()=>{status.textContent="O navegador não liberou o áudio. O gráfico continua disponível.";});},
-		"Parar":()=>{ if(audioOwner===root)stopLabAudio(); },
+		"Ouvir duas notas":v=>{
+			if(v.mode!=="notes")return;
+			const get=()=>Object.fromEntries([...inputs].map(([k,e])=>[k,e.value]));
+			void startLabAudio(root,()=>sound(get()),time).catch(()=>{status.textContent="O navegador não liberou o áudio. O gráfico continua disponível.";});
+		},
+		"Parar":()=>{ if(currentAudioOwner()===root)stopLabAudio(); },
 		"Igualar à referência":(v,m)=>{
 			const [a,b]=v.mode==="cycles"?["p1","p2"]:["f1","f2"];
 			m.get(b)!.value=m.get(a)!.value;
 		},
+	},v=>{
+		if(v.mode!=="notes")return;
+		const next=sound(v);
+		listening.textContent=`Frequências de escuta: ${fmt(next.frequencies[0],1)} e ${fmt(next.frequencies[1],1)} Hz${v.playback==="mobile"?` (+${MOBILE_LISTENING_OFFSET} Hz em cada nota).`:"."}`;
+		updateLabAudio(root,next);
+	},(input,direct)=>{
+		const mobile = input.get("playback")!.value === "mobile";
+		const [min,max] = listeningFrequencies(noteRange.min,noteRange.max,mobile), next = min - noteRange.min;
+		if (next === offset) return;
+		for (const name of ["f1","f2"]) {
+			const slider = input.get(name) as HTMLInputElement;
+			const field = direct.get(name)!;
+			const value = (slider.valueAsNumber + next - offset).toFixed(1);
+			slider.min = field.min = String(min);
+			slider.max = field.max = String(max);
+			slider.value = field.value = value;
+		}
+		offset = next;
 	});
 	const syncMode=()=>{
 		const notes=inputs.get("mode")!.value==="notes";
-		for(const [keys, hidden] of [[["f1","f2","volume"],!notes],[["p1","p2"],notes]] as const) {
+		for(const [keys, hidden] of [[["f1","f2","volume","playback"],!notes],[["p1","p2"],notes]] as const) {
 			for(const key of keys) {
 				const label=inputs.get(key)!.closest("label")!;
 				(label.closest<HTMLElement>(".spectral-direct") ?? label).hidden=hidden;
@@ -251,15 +238,12 @@ function beats(root:HTMLElement) {
 		for(const button of root.querySelectorAll<HTMLButtonElement>(".spectral-actions button")) {
 			button.hidden=!notes && button.textContent!=="Igualar à referência";
 		}
-		status.hidden=!notes;
-		if(!notes && audioOwner===root)stopLabAudio();
+		status.hidden=listening.hidden=clock.hidden=!notes;
+		if(!notes && currentAudioOwner()===root)stopLabAudio();
 	};
 	inputs.get("mode")!.addEventListener("input",syncMode);
 	syncMode();
-	inputs.get("volume")!.addEventListener("input",()=>{
-		if(audioOwner===root && playing && envelope && audioContext) envelope.gain.setTargetAtTime(volume(),audioContext.currentTime,.02);
-	});
-	root.append(status);
+	root.querySelector(".spectral-output")!.before(status,listening,clock);
 }
 
 function musical(root:HTMLElement) {
@@ -274,16 +258,17 @@ function musical(root:HTMLElement) {
 			(v.preset==="pickup"?Math.sin((i+1)*Math.PI*num(v,"position")/100):1),
 		phase:i>0?num(v,"phase")*TAU/360:0,
 	}));
-	controls(root,[
+	const sound=(v:Values)=>({kind:"timbre" as const,terms:calculate(v),attack:num(v,"attack")/1000,decay:num(v,"decay")/1000,volume:num(v,"volume")/100});
+	const inputs=controls(root,[
 		["preset","Perfil sintético","warm",[["warm","Gordo e aveludado"],["bright","Gordo e brilhante"],["thin","Magro e brilhante"],["harsh","Estridente"],["flute","Sopro: suave"],["clarinet","Sopro: ordens ímpares"],["missing","Fundamental ausente · 600/800/1000 Hz"],["pickup","Posição idealizada do captador"],["silent","Silêncio"]]],
 		["roll","Atenuação extra nas parciais altas",0,0,35],["phase","Fase das parciais acima da fundamental (°)",0,0,180],
-		["position","Posição no modelo de captador (% da corda)",18,1,49],["attack","Ataque (ms)",32,8,420],["decay","Decaimento (ms)",380,80,1200],["volume","Ganho de escuta (%)",10,0,25],
+		["position","Posição no modelo de captador (% da corda)",18,1,49],["attack","Ataque (ms)",32,8,420],["decay","Decaimento (ms)",380,80,1200],["volume","Volume geral (%)",70,0,100],
 	],(v,out)=>{
 		const f=200,p=calculate(v),c=centroid(p,f);
 		const attack=num(v,"attack"),decay=num(v,"decay");
 		const env=(t:number)=>t<0?0:Math.min(1,t/attack)*Math.exp(-t/decay);
 		out.append(report(`Base de comparação: ${f} Hz · Centroide (peso por magnitude): ${c===null?"indefinido no silêncio":fmt(c)+" Hz"}. A forma abaixo não inclui o envelope de escuta.`),
-			plot("Forma e espectro do timbre","Tempo (ms)","Amplitude",[line(sample(0,10,480,t=>wave(TAU*f*t/1000,p)),cyan,"Soma das parciais")],[0,10]),
+			plot("Forma e espectro do timbre","Tempo (ms)","Amplitude",[curve(0,10,480,t=>wave(TAU*f*t/1000,p),cyan,"Soma das parciais")],[0,10]),
 			plot("Parciais","Frequência (Hz)","Amplitude",[bars(p,f)],[0,1500],[0,1.08]),
 			plot("Definição: duas notas em sequência","Tempo (ms)","Envelope",[
 				line(sample(0,1200,300,t=>env(t)),cyan,"1ª nota"),
@@ -291,12 +276,12 @@ function musical(root:HTMLElement) {
 		if(v.preset==="pickup")out.append(plot("Corda ideal: nós e antinós","Posição (% da corda)","Deslocamento relativo",
 			Array.from({length:3},(_,i)=>line(sample(0,100,250,x=>Math.sin((i+1)*Math.PI*x/100)),colors[i],`Modo ${i+1}`))));
 	},{
-		"Tocar (som sintético)":v=>{ void listen(root,200,calculate(v),num(v,"attack")/1000,num(v,"decay")/1000,num(v,"volume")/100).catch(()=>{
+		"Tocar (som sintético)":()=>{ void startLabAudio(root,()=>sound(Object.fromEntries([...inputs].map(([k,e])=>[k,e.value])))).catch(()=>{
 			const note=root.querySelector(".spectral-audio-status")!;
 			note.textContent="O navegador não liberou a saída de áudio. As curvas continuam disponíveis.";
 		});},
-		"Parar":()=>{ if(audioOwner===root)stopLabAudio(); },
-	});
+		"Parar":()=>{ if(currentAudioOwner()===root)stopLabAudio(); },
+	},v=>updateLabAudio(root,sound(v)));
 	const status=document.createElement("p");status.className="spectral-audio-status";status.setAttribute("role","status");
 	status.textContent="Áudio opcional. Comece com volume baixo; o alto-falante pode alterar o que você ouve.";
 	root.append(status);
@@ -424,13 +409,14 @@ export function bindLabs(article:HTMLElement) {
 	const options={signal:abort.signal};
 	const visible = new IntersectionObserver(entries=>{
 		for(const {target,isIntersecting} of entries) {
-			if(!isIntersecting && audioOwner && target.contains(audioOwner))stopLabAudio();
+			const owner=currentAudioOwner();
+			if(!isIntersecting && owner && target.contains(owner))stopLabAudio();
 		}
 	});
 	for(const detail of article.querySelectorAll<HTMLDetailsElement>("details[data-lab]")){
 		let mounted=false;
 		const open=()=>{
-			if(!detail.open){if(audioOwner && detail.contains(audioOwner))stopLabAudio();return;}
+			if(!detail.open){const owner=currentAudioOwner();if(owner && detail.contains(owner))stopLabAudio();return;}
 			if(mounted||detail.closest("[hidden]"))return;
 			const el=detail.querySelector<HTMLElement>("[data-lab-root]");
 			if(el){mounted=true;builders[detail.dataset.lab!]?.(el);}

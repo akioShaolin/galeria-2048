@@ -77,7 +77,7 @@ const config: ChartConfig = {
 <InteractiveChart title="Registro da bancada" description="Potência e temperatura." {config} />
 ```
 
-Use `compact` na página editorial para agrupar os controles em “Zoom, séries e
+Use `compact` na página editorial para agrupar os controles em “Séries, escalas e
 inspeção”. Use `type: "stem"` para um espectro discreto: cada bin é desenhado
 como um traço desde zero ou desde a `baseline` configurada (por exemplo, −100 dB).
 
@@ -124,21 +124,55 @@ marcar intervalos; explique o significado no texto da página.
   é recusada se houver zero, valores negativos ou X temporal.
 - `kind` descreve a procedência. Para variar por registro, use as colunas
   opcionais `provenance`, `sourceX` e `count`; os tipos são
-  `measured`, `nearest`, `interpolated`, `averaged` e `reference`.
-  A comparação no painel só inclui outras séries no mesmo X.
+  `measured`, `nearest`, `interpolated`, `averaged`, `reference` e
+  `calculated` (demonstração matemática). A comparação no painel usa o
+  mesmo X e não interpola medições ausentes.
 
 ### Interação e desempenho
 
-Zoom começa desligado. Cada modo só altera os eixos habilitados. Com mais de
-um eixo Y, escolha o vertical ativo; em telas estreitas os demais ficam no
-seletor e na inspeção, não empilhados na área do traço. Ctrl + roda, arraste
-para mover ou recortar, controles de amplitude/posição, limites manuais e
-restauração não dependem uns dos outros. Sem zoom, o toque preserva a
-rolagem vertical do documento. As setas no gráfico e o seletor de pontos são
-alternativas ao cursor. A legenda, o painel de seleção e as mensagens ficam
-em HTML. Não há dependência de hover para ler o valor.
+A barra reserva espaço à direita (não cobre os dados): **modo**, **+**,
+**−**, **restaurar**. O modo começa em **total**, a menos que
+`initialZoom: "x" | "y" | "xy"` especifique outro. Alternar entre
+horizontal, vertical e total não muda os limites atuais. Com vários eixos Y,
+o zoom vertical age no eixo ativo; os outros mantêm suas escalas.
 
-Para linhas densas, o traço conserva primeiro/último e mínimo/máximo
+- **Roda:** aproxima ou afasta sob o cursor, sem Ctrl. A roda fora da área
+  do traço rola a página; atalhos do navegador não são capturados.
+- **Toque:** dois dedos fazem pinça e deslocam o centro, nos eixos do modo
+  ativo. Deslizar verticalmente com um dedo rola a página; arrastar na
+  horizontal move X. Levantar um dedo após a pinça não provoca salto.
+- **Mouse:** arrastar move os dois eixos normalmente, independentemente do
+  modo de zoom. `pan: "x" | "y" | "xy"` pode restringir o deslocamento.
+  O menu abaixo do gráfico também permite selecionar uma região com o mouse.
+  Clique/toque curto inspeciona; um arraste não seleciona pontos.
+- **Teclado:** a barra usa botões nativos. No gráfico, as setas, Home e End
+  percorrem as amostras; Esc limpa a seleção. A lista de séries e o seletor
+  de pontos funcionam sem depender do cursor sobre o gráfico.
+- **Limites:** os campos de **Escalas e limites manuais** acompanham a
+  janela do eixo selecionado. É possível aplicar limites explícitos ou
+  enquadrar somente aquele eixo pelo intervalo dos dados, incluindo séries
+  ocultas. **Restaurar** volta às escalas, unidades e limites configurados,
+  sem reativar séries ocultas ou mudar parâmetros do experimento.
+- **Geometria:** `aspectRatio: "equal"` é opcional, para X e um único Y
+  numéricos, lineares e na mesma unidade. Expande o intervalo necessário
+  para ter a mesma escala por pixel. Escolher zoom de um só eixo desativa
+  a trava sem mudar a janela; a opção abaixo do gráfico liga a trava
+  novamente e ativa o modo total.
+
+A interação direta e a barra compacta foram inspiradas pelo
+[Desmos](https://www.desmos.com/calculator?lang=pt-BR), sem biblioteca ou
+integração externa. `gestures.ts` normaliza roda e Pointer Events em pixels CSS;
+`viewport.ts` aplica translação e zoom em espaço linear ou logarítmico.
+`grid.ts` calcula os traços maiores e menores para a janela atual,
+com rótulos numéricos, periódicos ou temporais em UTC.
+
+Em curvas analíticas, é possível passar `evaluate(x)` junto com `points`
+ao chamar `setConfig` no cliente. O traço recalcula a curva quando a janela
+tem poucas amostras para a largura disponível, e a inspeção distingue
+valores calculados. Não passe funções no JSON do Astro ou use esse recurso
+para fabricar pontos em registros medidos.
+
+Para linhas densas medidas, o traço conserva primeiro/último e mínimo/máximo
 de cada coluna de pixels, em ordem cronológica. Isso reduz somente o desenho;
 não altera a série nem o que se inspeciona. Aproximar o gráfico refaz a seleção
 de extremos sobre o intervalo visível. Nuvens de pontos, bandas e barras não
@@ -147,8 +181,19 @@ atual, não a um fluxo ilimitado de telemetria contínua.
 
 Cada componente tem eventos, zoom e seleção locais. Para controles de cálculo,
 o elemento expõe `setConfig(config, preservarVista)`, `setVisibility(ids)` e
-`getDomains()`. Um evento `chart:draw` é emitido após o desenho. Não modifique
+`getDomains()`. Animações que preservam eixos e unidades podem usar
+`setSeriesPoints` com amostras já validadas e ordenadas. O desenho é agrupado
+por quadro e não roda em loop em gráficos estáticos. Um evento
+`chart:draw` é emitido após o desenho. Não modifique
 a configuração de outra instância e não injete HTML por dados ou tooltips.
+
+Em novas demonstrações, reutilize o componente ou, se o desenho exigir
+renderização independente, o controlador de gestos e as operações de
+viewport acima. Fotos, esquemas, grafos, imagens de FFT 2D e desenhos sem
+eixos não ganham uma barra cartesiana só para uniformizar a interface.
+`src/lib/range-wheel.ts` oferece roda para sliders nativos sob o ponteiro:
+emita o mesmo evento `input` do arraste, restrinja a um contêiner e passe
+um sinal de cancelamento. O opt-in atual é só Construção Espectral.
 
 Testes dos módulos puros: `node --test scripts/interactive-chart.test.mjs`.
 
@@ -165,6 +210,21 @@ Testes dos módulos puros: `node --test scripts/interactive-chart.test.mjs`.
   inversor e setpoint, em tempo decorrido. Os atalhos **Bruto**, **Suavizado**
   e **Sobrepor** trocam a visibilidade; não recalculam os CSVs. A faixa
   sombreada marca falta de amostras brutas, não potência zero.
+
+## Registros reaproveitados entre projetos
+
+- O [Gateway Modbus](../../src/pages/projetos/gateway-modbus.astro) usa
+  `src/data/grid-export-record.ts` para mostrar só a potência total do
+  URP6000, nas mesmas séries suavizadas do ensaio de 17/03/2026 já publicadas
+  no CURVE LAB. Os dois gráficos leem o mesmo CSV; a série do inversor e o
+  setpoint não são medidas do relé.
+- O [diagnóstico MMW03](../../src/data/gateway-records.ts) usa um único
+  JSON em `public/downloads/gateway-modbus/mmw03-comunicacao.json`. Por
+  janela de uma hora em tempo decorrido, ele guarda a contagem de linhas e o
+  percentual com o bit de validade ligado. Uma janela vazia vale zero para
+  a contagem e não tem percentual. O derivado não contém data absoluta,
+  medidas elétricas nem palavras dos registradores. O analisador offline
+  acompanha o acervo local do Gateway Modbus.
 
 Ao adicionar uma instância, valide a unidade e o formato X, inspecione
 valores e lacunas com zoom e confira os controles em teclado e tela

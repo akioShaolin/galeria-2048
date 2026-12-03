@@ -232,6 +232,20 @@ Expressões espontâneas e humor podem permanecer quando ajudam a contar a hist�
 
 Não transformar toda frase engraçada do autor em título ou bordão.
 
+## 7.1 Entrevista com o autor
+
+Código, logs e fotos podem mostrar o que foi construído, medido ou testado. Eles não dizem, por si só, o que o autor sabia na época, por que escolheu um caminho, quando conheceu uma técnica ou qual resultado o fez mudar de ideia. Não deduza memória, intenção, sentimento ou cronologia pessoal a partir de nomes de arquivos, comentários, datas ou do resultado final.
+
+Quando as fontes explicarem o que foi feito, mas deixarem de fora uma experiência pessoal que muda a compreensão da história, **entreviste o autor**:
+
+1. Leia primeiro os arquivos e o histórico acessível. Não repita perguntas já respondidas.
+2. Faça uma ou duas perguntas abertas por vez, sobre o que faz falta. Não sugira uma resposta nem presuma um acontecimento.
+3. Espere a resposta antes de fechar o trecho que depende dela. Ao incorporar o relato, preserve os termos e o ponto de vista do autor e separe o que ele sabia na época do que entendeu depois.
+
+Pergunte, por exemplo: “O que estava acontecendo quando você resolveu começar?” ou “O que aconteceu naquele teste que fez você mudar de ideia?”. Se o autor não lembrar, registre a lacuna internamente. Omita o detalhe dispensável; se ele for indispensável, não dê o trecho por concluído com uma explicação inventada.
+
+Se o autor trouxer um relato organizado em conversa separada com o ChatGPT, trate-o como seu relato: preserve a sequência e a voz, e confronte as afirmações técnicas com fontes primárias quando couber. Só faça novas perguntas se faltar algo essencial. Não substitua essa história por um resumo genérico da implementação.
+
 ---
 
 # 8. O processo importa tanto quanto o resultado
@@ -267,6 +281,22 @@ Preservar:
 
 Não reescrever o passado como se a solução final fosse óbvia desde o início.
 
+## 8.1 Dar contexto antes de apresentar a solução
+
+Conte a história na ordem em que as decisões fizeram sentido para o autor: **situação → problema → o que ele sabia ou supunha → ideia → recursos à mão → tentativa → observação → aprendizado ou mudança de rumo**. É um roteiro flexível: combine ou omita etapas conforme o caso, respeite as que ocorreram em paralelo e nunca invente as que faltam.
+
+Antes de citar um microcontrolador, uma versão de firmware, um registrador, uma ferramenta de diagnóstico ou uma medição, mostre por que aquilo entrou na história. Uma frase de transição costuma bastar: ligue a pergunta que ficou do teste anterior ao motivo da tentativa seguinte. Introduza um conceito principal por vez e explique termos novos quando eles começarem a importar. Ao revisar um trecho brusco, tente primeiro mudar a ordem e a redação, sem repetir o contexto, aumentar muito o texto ou diluir o detalhe técnico.
+
+**Exemplo apressado:**
+
+> Para resolver o problema de comunicação, usei dois ESP8266 e implementei um túnel RTU sobre TCP.
+
+**Exemplo com a sequência relatada pelo autor:**
+
+> Eu precisava interligar um medidor e um controlador que nem sempre ficavam próximos. Como já havia uma infraestrutura de rede disponível, comecei a pensar em substituir o trecho longo de RS485 por uma comunicação sem fio. Foi pesquisando essa possibilidade que conheci o conceito de túnel serial. Depois, percebi que tinha dois SolarView uBox que poderiam servir para os primeiros testes.
+
+O segundo trecho dá ao leitor o motivo, a ideia inicial e a descoberta antes de apresentar o equipamento. O exemplo pertence à história do túnel; não é uma fórmula a repetir em outros projetos.
+
 ---
 
 # 9. Cronologia
@@ -279,6 +309,8 @@ Quando houver datas ou arquivos datados:
 - evitar fórmulas simplificadoras como “primeiro X, depois Y” quando X e Y aconteceram simultaneamente.
 
 Se a cronologia for essencial e estiver ambígua, perguntar ao autor antes da publicação.
+
+Se o autor imaginou uma solução física antes de aprender o nome da arquitetura, conte nessa ordem. Não antecipe ao primeiro teste uma correção que só entrou depois, nem trate uma falha como prevista sem confirmação. Preserve a hipótese da época e os caminhos abandonados que ajudam a entender como o projeto mudou.
 
 ---
 
@@ -550,3 +582,12 @@ Perguntar internamente:
 12. O texto público conta a história ou parece um relatório de auditoria?
 
 Se a resposta a 2, 3, 7, 8, 9 ou 10 for “sim”, corrigir antes de encerrar.
+
+## 23.1 Revisão narrativa de textos históricos
+
+- A abertura explica por que o projeto existiu, mesmo para quem não leu o projeto anterior?
+- Cada ferramenta, medição ou conceito aparece quando o leitor já entende por que ele importa?
+- Os parágrafos se encadeiam? Dá para resolver um salto com uma transição curta?
+- A ordem das descobertas, os erros e as mudanças de rumo foram preservados?
+- As motivações e lembranças vêm do relato do autor ou o agente completou alguma lacuna por conta própria?
+- O texto soa como a história do autor, em vez de um relatório técnico ou um resumo genérico?

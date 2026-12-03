@@ -2,7 +2,7 @@ export type Row = Record<string, unknown>;
 export type Domain = [number, number];
 export type Mode = "none" | "x" | "y" | "xy";
 export type Scale = "linear" | "log";
-export type Provenance = "measured" | "nearest" | "interpolated" | "averaged" | "reference";
+export type Provenance = "measured" | "nearest" | "interpolated" | "averaged" | "reference" | "calculated";
 export type Point = {
 	x: number;
 	y: number | null;
@@ -31,7 +31,7 @@ export type SeriesSpec = {
 	baseline?: number;
 } & (
 	| { source: string; y: string; lower?: string; upper?: string; provenance?: string; sourceX?: string; count?: string }
-	| { points: Point[] }
+	| { points: Point[]; evaluate?: (x: number) => number }
 	| { value: number; type: "reference" }
 );
 export type Axis = { id: string; label: string; unit: string; range?: Domain; scale?: Scale };
@@ -41,12 +41,16 @@ export type ChartConfig = {
 	datasets?: Record<string, Dataset>;
 	series: SeriesSpec[];
 	shadedX?: Domain[];
+	initialZoom?: Exclude<Mode, "none">;
+	pan?: Exclude<Mode, "none">;
+	aspectRatio?: "equal";
 };
 export type Series = SeriesSpec & { points: Point[] };
 
 export const provenance: Record<Provenance, string> = {
 	measured: "Medido", nearest: "Vizinho mais próximo", interpolated: "Interpolado",
 	averaged: "Média", reference: "Referência",
+	calculated: "Valor calculado",
 };
 
 // RFC-style CSV fields, including escaped quotes, delimiters and embedded newlines.

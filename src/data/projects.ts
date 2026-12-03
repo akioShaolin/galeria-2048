@@ -29,6 +29,7 @@ export type Project = {
 	image: string;
 	imageFit?: "contain" | "cover";
 	path?: string;
+	repository?: string;
 	categories: ProjectCategory[];
 	keywords: string[];
 	page?: {
@@ -41,6 +42,34 @@ export type Project = {
 };
 
 export const projects: Project[] = ([
+	{
+		id: "tunel-rtu-tcp",
+		type: "PROJETO",
+		number: "027",
+		title: "TÚNEL RTU SOBRE TCP",
+		description: "Dois SolarView uBox reaproveitados levaram os pedidos de um ED100 até um inversor pela rede existente. Algumas leituras chegaram; responder a tempo era outra história.",
+		image: "/images/tunel-rtu-tcp/capa.webp",
+		path: "/projetos/tunel-rtu-tcp/",
+		repository: "https://github.com/akioShaolin/tunel-rtu-tcp",
+		categories: [
+			{ label: "PROGRAMAÇÃO", tone: "programacao" },
+			{ label: "AUTOMAÇÃO", tone: "automacao" },
+			{ label: "ELETRÔNICA", tone: "eletronica" },
+			{ label: "EXPERIMENTAÇÃO", tone: "experimentacao" },
+		],
+		keywords: ["túnel RTU sobre TCP", "Modbus RTU", "RS485", "SolarView uBox", "ESP8266", "ED100", "WEG SIW500H"],
+		page: {
+			code: "TÚNEL RTU SOBRE TCP",
+			subtitle: "Eu já tinha uma rede entre os dois pontos. Queria saber se ela podia poupar um cabo comprido sem que o datalogger e o inversor notassem a diferença.",
+			status: [
+				{ label: "ESTADO", value: "ARQUIVADO COMO EXPERIMENTO", tone: "experimentacao" },
+				{ label: "PLATAFORMA", value: "DOIS SOLARVIEW UBOX" },
+				{ label: "TRANSPORTE", value: "MODBUS RTU EM ENVELOPE TCP PRÓPRIO" },
+			],
+			timeline: [],
+			specifications: [],
+		},
+	},
 	{
 		id: "curve-lab",
 		type: "PROJETO",
@@ -109,23 +138,25 @@ export const projects: Project[] = ([
 		type: "PROJETO",
 		number: "024",
 		title: "GATEWAY MODBUS",
-		description: "Dois SolarView reaproveitados levaram quadros Modbus RTU por uma rede. O túnel não ficou confiável, mas abriu caminho para ler medidores de longe e criar um gateway de comandos.",
-		image: "/images/modbus-gateway/capa.webp",
-		path: "/projetos/modbus-gateway/",
+		description: "O uBox passou a ler DTSU666, MMW03 e URP6000 junto do equipamento. Pela rede, chegava a última leitura — e a pergunta de quanto tempo fazia que ela tinha sido atualizada.",
+		image: "/images/modbus-gateway/capa-antena.webp",
+		imageFit: "contain",
+		path: "/projetos/gateway-modbus/",
+		repository: "https://github.com/akioShaolin/gateway-modbus",
 		categories: [
 			{ label: "PROGRAMAÇÃO", tone: "programacao" },
 			{ label: "AUTOMAÇÃO", tone: "automacao" },
 			{ label: "ELETRÔNICA", tone: "eletronica" },
 			{ label: "EXPERIMENTAÇÃO", tone: "experimentacao" },
 		],
-		keywords: ["gateway modbus", "túnel RTU/TCP", "Modbus RTU", "Modbus TCP", "RS485", "SolarView uBox", "ESP8266", "WEG SIW500H", "ED100", "CHINT DTSU666", "WEG MMW03"],
+		keywords: ["Gateway Modbus", "Modbus RTU", "Modbus TCP", "RS485", "SolarView uBox", "ESP8266", "leitura periódica", "CHINT DTSU666", "WEG MMW03", "PEXTRON URP6000", "Meter Smart Gateway"],
 		page: {
 			code: "GATEWAY MODBUS",
-			subtitle: "Eu queria poupar um cabo comprido de RS485. No fim, transportar a conversa foi só a primeira parte: a mais interessante foi descobrir o que o dispositivo podia fazer com ela.",
+			subtitle: "Depois do túnel, virei a pergunta do avesso: por que mandar cada pedido pela rede se o aparelho do outro lado podia fazer a leitura por conta própria?",
 			status: [
 				{ label: "ESTADO", value: "REGISTRO EXPERIMENTAL", tone: "experimentacao" },
 				{ label: "PLATAFORMA", value: "SOLARVIEW UBOX / ESP8266" },
-				{ label: "TRANSPORTE DO TÚNEL", value: "MODBUS RTU SOBRE TCP PRÓPRIO" },
+				{ label: "FUNÇÃO", value: "COMANDOS E LEITURAS LOCAIS" },
 			],
 			timeline: [],
 			specifications: [],

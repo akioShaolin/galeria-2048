@@ -6,8 +6,10 @@ import StatusGrid from "../../components/StatusGrid.astro";
 import Tag from "../../components/Tag.astro";
 import EditorialImage from "../../components/EditorialImage.astro";
 import ImageLightbox from "../../components/ImageLightbox.astro";
+import InteractiveChart from "../../components/InteractiveChart.astro";
 import LineageGraph from "../../components/LineageGraph.astro";
 import { articles } from "../../data/articles";
+import { gridExportRecord, gridExportPresets } from "../../data/grid-export-record";
 import { getProject } from "../../data/projects";
 
 const project = getProject("grid-export-lab");
@@ -15,8 +17,10 @@ if (!project?.page) throw new Error("Dados do Grid Export Lab não encontrados."
 const page = project.page;
 const ubox = articles.find(({ id }) => id === "solarview-ubox");
 const gateway = getProject("gateway-modbus");
+const tunnel = getProject("tunel-rtu-tcp");
 const reader = getProject("modbus-reader-writer");
 const curveLab = getProject("curve-lab");
+const inverterModbusLib = getProject("inverter-modbus-lib");
 ---
 
 <BaseLayout
@@ -93,8 +97,10 @@ const curveLab = getProject("curve-lab");
 						<h2>Levar o barramento até a rede sem puxar outro cabo.</h2>
 						<div class="prose">
 							<p>Reaproveitei um {ubox ? <a href={ubox.path}>SolarView uBox</a> : "SolarView uBox"} para ler o relé de perto e levar as medidas pela rede já disponível. A alternativa era abrir um caminho de aproximadamente 300 metros para um novo cabo de comunicação.</p>
-							<p>O {reader?.path ? <a href={reader.path}>Modbus Reader / Writer</a> : "Modbus Reader / Writer"} registra os primeiros ensaios de leitura e escrita no uBox. No {gateway?.path ? <a href={gateway.path}>Gateway Modbus</a> : "Gateway Modbus"}, a pergunta passou a ser como levar essa conversa pela rede. Aqui eu precisava de outra coisa: que as medidas do URP6000 estivessem disponíveis para o computador registrar e, mais adiante, usar no controle.</p>
-							<p>Dentro do painel metálico, o Wi‑Fi era fraco. A antena foi levada para fora com um suporte adaptado e ímãs de neodímio, sem perfurar o gabinete. Foi uma solução de campo para melhorar o enlace, não uma mudança no circuito de proteção.</p>
+							<p>O {reader?.path ? <a href={reader.path}>Modbus Reader / Writer</a> : "Modbus Reader / Writer"} registra os primeiros ensaios de leitura e escrita no uBox. Com o {tunnel?.path ? <a href={tunnel.path}>Túnel RTU sobre TCP</a> : "Túnel RTU sobre TCP"}, eu ainda queria levar cada conversa pela rede. Aqui a leitura ficava perto do relé, e as medidas do URP6000 tinham de estar disponíveis para o computador registrar e, mais adiante, usar no controle.</p>
+							<p>Quem fazia as consultas no RS485 era o uBox junto do relé. O computador buscava nessa caixa os valores já adquiridos. O {gateway?.path ? <a href={`${gateway.path}#urp6000`}>Gateway Modbus</a> : "Gateway Modbus"} guarda a história desse firmware: houve mais de um formato de espelho, e o endereço do bloco, sozinho, não garante que uma versão fale a mesma língua do controlador.</p>
+							{gateway?.repository && <p>As versões do firmware e os coletores estão no <a href={`${gateway.repository}/blob/main/devices/urp6000/README.md`}>acervo do URP6000 no GitHub</a>.</p>}
+							<p>Dentro do painel metálico, o Wi‑Fi era fraco. A antena foi levada para fora com um suporte adaptado e ímãs de neodímio, sem perfurar o gabinete. Foi uma solução de campo para melhorar o enlace.</p>
 						</div>
 					</div>
 				</div>
@@ -133,12 +139,12 @@ const curveLab = getProject("curve-lab");
 							<div><span>SAÍDA</span><strong>LIMITES DE GERAÇÃO</strong></div>
 						</div>
 						<div id="host-control-record" class="host-record">
-							<EditorialImage
-								src="/images/grid-export-lab/controle-de-geracao-2026-03-17.webp"
-								alt="Gráfico de 17 de março de 2026 com potência total em azul, potência do inversor em laranja e setpoint em verde próximo de 180 kW"
-								caption="17/03/2026 — Registro do controle de geração ainda executado pelo computador. O gráfico foi reconstruído a partir de um log histórico, com suavização das curvas para facilitar a leitura."
-								fit="contain"
-								variant="detail"
+							<InteractiveChart
+								compact
+								title="Controle de geração em 17/03/2026"
+								description="Quando o controle ainda rodava no computador: potência total, potência do inversor e setpoint em tempo decorrido. O gráfico abre com as curvas suavizadas. As faixas sombreadas indicam lacunas no registro bruto, não potência zero."
+								config={gridExportRecord}
+								presets={gridExportPresets}
 							/>
 						</div>
 						<div class="prose">
@@ -220,7 +226,7 @@ const curveLab = getProject("curve-lab");
 					<div>
 						<h2>Se uma espera trava tudo, a arquitetura precisa mudar.</h2>
 						<div class="prose">
-							<p>A falha de campo motivou a revisão não bloqueante da InverterModbusLib. Em vez de iniciar uma transação e manter a aplicação parada até a resposta, a nova linha trabalha com estado explícito: uma operação ocupa o barramento por vez, enquanto Wi‑Fi, servidor web, diagnóstico e a própria lógica de aplicação continuam executando.</p>
+							<p>A falha de campo motivou a revisão não bloqueante da {inverterModbusLib?.path ? <a href={inverterModbusLib.path}>InverterModbusLib</a> : "InverterModbusLib"}. Em vez de iniciar uma transação e manter a aplicação parada até a resposta, a nova linha trabalha com estado explícito: uma operação ocupa o barramento por vez, enquanto Wi‑Fi, servidor web, diagnóstico e a própria lógica de aplicação continuam executando.</p>
 							<p>Timeouts, rejeições, conclusão e recuperação passam a ser resultados observáveis. Essa arquitetura foi implementada e continua em testes, mas ainda não é apresentada como solução comprovada para a falha vista neste projeto.</p>
 						</div>
 						<div class="compare">

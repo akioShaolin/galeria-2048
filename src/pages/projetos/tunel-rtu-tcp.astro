@@ -1,0 +1,167 @@
+---
+import ModbusHistoryLayout from "../../components/ModbusHistoryLayout.astro";
+import EditorialImage from "../../components/EditorialImage.astro";
+import ImageLightbox from "../../components/ImageLightbox.astro";
+import { articles } from "../../data/articles";
+import { getProject } from "../../data/projects";
+
+const project = getProject("tunel-rtu-tcp");
+if (!project?.page || !project.repository) throw new Error("Dados do projeto Túnel RTU sobre TCP não encontrados.");
+const media = "/images/tunel-rtu-tcp";
+const ubox = articles.find(({ id }) => id === "solarview-ubox");
+const reader = getProject("modbus-reader-writer");
+const sniffer = getProject("sniffer-rs485");
+const gateway = getProject("gateway-modbus");
+const grid = getProject("grid-export-lab");
+if (!gateway?.repository) throw new Error("Repositório do Gateway Modbus não encontrado.");
+const gatewaySource = `${gateway.repository}/blob/main`;
+const studies = `${gatewaySource}/sketches`;
+const { repository } = project;
+---
+
+<ModbusHistoryLayout {project} {repository}>
+	<div slot="cover">
+		<EditorialImage
+			src={project.image}
+			alt="ED100 da WEG ao lado de um SolarView uBox reaproveitado, com os cabos e as luzes indicadoras à vista"
+			caption="A montagem do teste do túnel: o ED100 e um dos módulos reaproveitados."
+			fit="contain"
+			variant="detail"
+			eager
+		/>
+	</div>
+
+	<section class="history-chapter" aria-labelledby="cabo">
+		<p class="history-code">01 / A DISTÂNCIA</p>
+		<div class="history-body">
+			<h2 id="cabo">O cabo que eu não queria passar.</h2>
+			<p>Há alguns anos, quando eu trabalhava com sistemas de energia solar fotovoltaica, uma demanda recorrente era implementar soluções de <em>grid zero</em> e <em>export limitation</em>. O objetivo era controlar a quantidade de energia que uma instalação poderia enviar à rede elétrica, chegando até a impedir completamente a exportação, dependendo da necessidade. Para isso, era preciso instalar um medidor inteligente no ponto de conexão com a concessionária e fazer com que suas informações chegassem a um controlador, responsável por ajustar a potência dos inversores.</p>
+			<p>O problema é que esses equipamentos nem sempre ficavam próximos. Em algumas instalações, o medidor estava no quadro de entrada, enquanto o controlador ficava perto dos inversores, a uma distância considerável. Interligar tudo por RS485 podia significar passar dezenas de metros de cabo, atravessar áreas de trabalho, instalar eletrodutos e encontrar caminhos por uma estrutura que já estava pronta. Muitas vezes, porém, a instalação já contava com uma infraestrutura de rede. Eu comecei a pensar se não seria possível aproveitar o que já existia.</p>
+			<p>Pelo conhecimento que eu tinha na época, imaginei uma solução relativamente simples: colocar um conversor de RS485 para Wi-Fi próximo ao medidor, transportar os dados pela rede e, na outra extremidade, fazer o caminho inverso, de Wi-Fi para RS485. Assim, o controlador continuaria se comunicando como se houvesse um cabo entre os dois equipamentos. Pesquisando a ideia com a ajuda do ChatGPT, descobri que esse tipo de comunicação era conhecido como túnel serial. Eu não precisava necessariamente interpretar os registradores ou modificar o protocolo Modbus. A princípio, bastaria transportar os mesmos dados de uma ponta à outra.</p>
+			<p>Mas a solução era mais complicada do que parecia. O Modbus RTU depende de tempos de comunicação bem definidos, enquanto uma rede Wi-Fi pode apresentar atrasos, oscilações e interrupções. Havia também questões de confiabilidade, interferências eletromagnéticas, ruídos elétricos, qualidade da alimentação e, principalmente, o comportamento do sistema em caso de falha. Afinal, se o medidor deixasse de responder, o controlador poderia ficar sem uma informação essencial para limitar a geração. Não bastava fazer os dados atravessarem a rede uma vez: a comunicação precisava funcionar de maneira suficientemente confiável, e a instalação precisava continuar segura mesmo quando ela falhasse.</p>
+			<p>Foi então que me lembrei de dois {ubox ? <a href={ubox.path}> dataloggers SolarView uBox</a> : "SolarView uBox"} que eu tinha disponíveis para reaproveitar. Eles já possuíam um ESP8266, conectividade Wi-Fi e uma interface RS485, praticamente tudo de que eu precisava para começar os experimentos. Em vez de comprar conversores específicos, eu poderia reprogramar os dois módulos, colocando um em cada extremidade da comunicação. A ideia estava formada. Faltava descobrir se funcionaria na prática.</p>
+		</div>
+	</section>
+
+	<section class="history-chapter" aria-labelledby="porta">
+		<p class="history-code">02 / ANTES DA REDE</p>
+		<div class="history-body">
+			<h2 id="porta">Primeiro, os bytes tinham que sair pela porta certa.</h2>
+			<p>Antes de tentar ligar os dois equipamentos pela rede, havia uma questão mais básica: entender como os dados circulavam pelo RS485. Entre os estudos daquela época, fiz um <a href={`${studies}/dtsu666-rtu-study/dtsu666-rtu-study.ino`}>sketch para consultar o medidor CHINT DTSU666</a>. Era a mesma curiosidade do {reader?.path ? <a href={reader.path}>Modbus Reader / Writer</a> : "Modbus Reader / Writer"}: entender o que estava passando no fio antes de mudar a montagem.</p>
+			<p>Experimentei um <a href={`${studies}/esp07-serial-passthrough/esp07-serial-passthrough.ino`}>rascunho desenvolvido com auxílio do Manus</a>, que repassava bytes entre duas interfaces seriais. Mas ainda não havia Wi-Fi nem TCP nessa implementação. Era um experimento de comunicação local, e o código apresentava algumas diferenças em relação aos comentários sobre as portas utilizadas. A ideia de transportar essa conversa pela rede continuava sendo o próximo desafio.</p>
+		</div>
+	</section>
+
+	<section class="history-chapter" aria-labelledby="tunel">
+		<p class="history-code">03 / O QUE PASSAVA PELA REDE</p>
+		<div class="history-body">
+			<h2 id="tunel">Dois SolarView e um envelope no meio.</h2>
+			<p>Antes de implementar a ideia principal, fiz um experimento com um ED100 e um inversor WEG SIW500H: O ED100 era ligado via RS485 ao inversor, então eu o retirei e levei até uma sala afastada. Instalei um ubox em cada uma das pontas.</p>
+			<p>Na ponta do datalogger, um uBox juntava o pedido RS485 até perceber a pausa que encerrava o quadro. Em vez de traduzi-lo, colocava os bytes num envelope com a assinatura <code>A5 5A</code>, uma sequência e o tamanho. O outro uBox tirava o quadro do envelope, passava para o inversor pelo RS485 e devolvia a resposta pelo mesmo caminho.</p>
+			<figure class="tunnel-animation">
+				<picture>
+					<source media="(prefers-reduced-motion: reduce)" srcset={`${media}/tunel-rtu-tcp-estatico.svg`} />
+					<img
+						src={`${media}/tunel-rtu-tcp-animado.svg`}
+						alt="Dois SolarView uBox fixos: o cliente, à esquerda, envia um envelope com o quadro RTU ao servidor, à direita; a resposta volta no sentido inverso."
+						width="1040"
+						height="328"
+						loading="lazy"
+						decoding="async"
+					/>
+				</picture>
+				<figcaption>Ilustração do transporte de quadros Modbus RTU pela rede TCP. O pedido segue até o inversor e a resposta retorna pelo mesmo túnel.</figcaption>
+			</figure>
+			<figure class="history-route">
+				<figcaption>CAMINHO DO PEDIDO — A RESPOSTA VOLTA NO SENTIDO INVERSO</figcaption>
+				<ol>
+					<li><strong>ED100</strong><span>Faz o pedido Modbus RTU.</span></li>
+					<li><strong>uBox cliente</strong><span>Recebe o quadro no RS485.</span></li>
+					<li><strong>Rede</strong><span>TCP, porta 1502; envelope próprio.</span></li>
+					<li><strong>uBox servidor</strong><span>Entrega o quadro no outro RS485.</span></li>
+					<li><strong>WEG SIW500H</strong><span>Responde ao pedido.</span></li>
+				</ol>
+			</figure>
+			<p>Cliente e servidor eram papéis da conexão TCP. No Modbus, o ED100 continuava sendo o mestre e decidia quais registradores consultar; o SIW500H continuava respondendo. O túnel não decidia o que ler. Ele carregava o quadro RTU com o CRC, não uma mensagem com o <a href="https://www.modbus.org/file/secure/messagingimplementationguide.pdf#page=5">cabeçalho MBAP do Modbus TCP padrão</a>.</p>
+			<p>Quando passei a consultar registradores com um <a href={`${gatewaySource}/devices/dtsu666/collectors/tcpdata2.py`}>cliente Python de Modbus TCP</a>, já era outro arranjo: ele lia o espelho de um {gateway.path ? <a href={`${gateway.path}#dtsu666`}>gateway de aquisição</a> : "gateway de aquisição"}, não os quadros transportados aqui.</p>
+			<div class="history-diagnostic">
+				<EditorialImage
+					src={`${media}/diagnostico-do-tunel.webp`}
+					alt="Painéis de diagnóstico das duas pontas TCP, com contadores de quadros e eventos de conexão"
+					caption="As duas pontas do túnel lado a lado: o estado da conexão, os contadores de quadros e o registro de reconexões."
+					fit="contain"
+					variant="detail"
+				/>
+			</div>
+		</div>
+	</section>
+
+	<section class="history-chapter" aria-labelledby="campo">
+		<p class="history-code">04 / TESTE EM CAMPO</p>
+		<div class="history-body">
+			<h2 id="campo">Chegou leitura. Só não chegava sempre.</h2>
+			<p>Eu tinha pensado em ligar um medidor a um controlador. Para experimentar o caminho completo, usei o ED100 e o WEG SIW500H: o logger já fazia as consultas ao inversor, e no portal eu conseguia ver o que tinha chegado.</p>
+			<p>Algumas leituras apareceram; muitas respostas se perderam. Usei o {sniffer?.path ? <a href={sniffer.path}>Sniffer RS485</a> : "Sniffer RS485"} em paralelo. Ver um quadro num trecho do fio era uma coisa. Ver que ele tinha atravessado a rede era outra. Para o logger, ainda faltava a terceira: receber uma resposta válida antes de acabar seu prazo.</p>
+			<div class="history-evidence">
+				<EditorialImage
+					src={`${media}/leitura-no-portal.webp`}
+					alt="Gráfico do portal de monitoramento com uma leitura de potência destacada"
+					caption="30/01/2026 — Uma das leituras de potência que apareceu no portal durante o teste."
+					fit="contain"
+					variant="detail"
+				/>
+				<EditorialImage
+					src={`${media}/sniffer-durante-o-teste.webp`}
+					alt="Console do Sniffer com marcas de tempo e quadros capturados no barramento RS485"
+					caption="O Sniffer registrava o que passava pelo RS485. A captura não confirma se a resposta voltou ao ED100 a tempo."
+					fit="contain"
+					variant="detail"
+				/>
+			</div>
+			<p>Uma conexão aberta não garantia que a resposta viesse rápido. Um quadro podia estar certo e chegar tarde. Entre demoras, perdas e reconexões, passei a mexer nos tempos de espera e a olhar também para o canal e a antena. O teste mostrou que a conversa podia atravessar a rede, mas não com a regularidade de que eu precisava.</p>
+			<EditorialImage
+				src={`${media}/reflexao-sobre-o-tunel.webp`}
+				alt="Pergunta de estudo sobre o tempo de resposta do Modbus RTU quando passa por uma rede"
+				caption="Uma das perguntas que ficaram do teste: o que muda no tempo de resposta quando o pedido não circula só pelo RS485?"
+				fit="contain"
+				variant="detail"
+			/>
+		</div>
+	</section>
+
+	<section class="history-chapter" aria-labelledby="versoes">
+		<p class="history-code">05 / AJUSTES NO TÚNEL</p>
+		<div class="history-body">
+			<h2 id="versoes">Quando um ajuste resolvia uma coisa, aparecia outra.</h2>
+			<p>Fazer os primeiros quadros atravessarem a rede era apenas uma parte do desafio. O objetivo não era conseguir uma leitura isolada, mas manter uma comunicação suficientemente estável para que o ED100 continuasse trabalhando normalmente. E foi aí que começaram as dificuldades. Algumas respostas chegavam, outras se perdiam, e nem sempre era evidente em qual ponto da comunicação estava o problema.</p>
+			<p>Passei a experimentar diferentes maneiras de tratar essas situações. Mexi nos tempos de espera, nas rotinas de recepção, nas tentativas de reconexão e nas verificações dos quadros. Os códigos que preservei mostram diferentes abordagens: algumas apenas delimitavam os dados recebidos e verificavam o CRC; outras acrescentavam mensagens para manter a conexão ativa, novas tentativas de recepção e verificações adicionais antes de encaminhar um pedido. Cada mudança procurava resolver uma parte do problema, mas também acrescentava novas condições que precisavam ser testadas.</p>
+			<p>Nem todas as alterações eram necessariamente melhorias. Em um dos conjuntos de sketches, por exemplo, um erro de CRC podia ser registrado no contador sem que o quadro fosse obrigatoriamente descartado. Isso significava que os indicadores de diagnóstico nem sempre contavam toda a história. Eu precisava observar o que acontecia nas duas pontas, comparar os quadros recebidos e entender se a resposta realmente estava chegando ao destino.</p>
+			<p>A maior dificuldade, porém, estava no tempo. Eu podia aumentar os limites de espera dentro do túnel e tentar receber os dados novamente, mas isso não fazia o ED100 esperar mais pela resposta. Mesmo que um quadro chegasse corretamente, ele ainda poderia chegar tarde demais. O experimento chegou a produzir leituras no portal de monitoramento, mas não alcançou a confiabilidade necessária. Depois de tantas tentativas, ficou uma lição importante: transportar os bytes era possível; fazer tudo funcionar como se houvesse um cabo direto era outra história.</p>
+			<p>No GitHub estão os <a href={`${repository}/tree/main/firmware`}>sketches dos três pares</a> e a <a href={`${repository}/blob/main/docs/comparacao-implementacoes.md`}>comparação das implementações</a>, com as diferenças na recepção, na manutenção da conexão e no tratamento do CRC.</p>
+		</div>
+	</section>
+
+	<section class="history-chapter" aria-labelledby="depois">
+		<p class="history-code">06 / DEPOIS DO TÚNEL</p>
+		<div class="history-body">
+			<h2 id="depois">E se o pedido nem precisasse atravessar?</h2>
+			<p>Eu queria usar a rede já instalada, e isso continuava fazendo sentido. O que deixei de perseguir foi a ideia de que cada pedido e cada resposta tinham de cruzá-la no prazo de um único diálogo RS485. Em outro arranjo, a ponta de campo podia fazer o trabalho e a rede levar só o pedido de aplicação ou um valor já lido. É essa mudança de papel que conto no {gateway?.path ? <a href={gateway.path}>Gateway Modbus</a> : "Gateway Modbus"}.</p>
+		</div>
+	</section>
+	<ImageLightbox slot="after-main" />
+</ModbusHistoryLayout>
+
+<style>
+	.tunnel-animation picture,
+	.tunnel-animation img {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+
+	.tunnel-animation figcaption {
+		margin-top: 10px;
+		color: var(--muted);
+		font: .875rem/1.5 "Courier New", monospace;
+	}
+</style>

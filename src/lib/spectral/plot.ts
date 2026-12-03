@@ -2,9 +2,13 @@ import type { InteractiveChart } from "../interactive-chart/controller";
 import type { ChartConfig, Domain } from "../interactive-chart/data";
 
 export type XY = [number, number];
-export type Trace = { samples: XY[]; color: string; label: string; mode?: "line" | "bars" | "dots"; dash?: boolean; base?: number };
+export type Trace = { samples: XY[]; color: string; label: string; mode?: "line" | "bars" | "dots"; dash?: boolean; base?: number; evaluate?: (x: number) => number };
 export const cyan = "#35e8ff", violet = "#a78bfa", orange = "#ffad59", lime = "#cfff00", gray = "#9aa4a9";
-export const fmt = (v: number, digits = 2) => new Intl.NumberFormat("pt-BR", { maximumFractionDigits: digits }).format(Math.abs(v) < 1e-12 ? 0 : v);
+const formatters = new Map<number,Intl.NumberFormat>();
+export const fmt = (v: number, digits = 2) => {
+	if (!formatters.has(digits)) formatters.set(digits,new Intl.NumberFormat("pt-BR",{maximumFractionDigits:digits}));
+	return formatters.get(digits)!.format(Math.abs(v) < 1e-12 ? 0 : v);
+};
 export const sample = (from: number, to: number, count: number, f: (t: number) => number): XY[] =>
 	Array.from({ length: count }, (_, i) => { const t = from + (to - from) * i / (count - 1); return [t, f(t)]; });
 
@@ -26,7 +30,8 @@ export function plot(title: string, xLabel: string, yLabel: string, traces: Trac
 			type: trace.mode === "bars" ? "stem" : trace.mode === "dots" ? "scatter" : "line",
 			dash: trace.dash ? [5, 4] : undefined,
 			baseline: trace.base,
-			points: trace.samples.map(([x, y]) => ({ x, y })),
+			evaluate: trace.evaluate,
+			points: trace.samples.map(([x, y]) => ({ x, y, kind: trace.evaluate ? "calculated" : undefined })),
 		})),
 	};
 	pending.set(placeholder, { title, config });

@@ -2,8 +2,8 @@
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 
-// A busca interna tem noindex; a página de erro não é uma entrada do acervo.
-const excludedFromSitemap = new Set(['/pesquisa', '/404', '/404.html']);
+// A busca interna, a página de erro e o endereço antigo não são entradas canônicas.
+const excludedFromSitemap = new Set(['/pesquisa', '/404', '/404.html', '/projetos/modbus-gateway']);
 
 // https://astro.build/config
 export default defineConfig({
