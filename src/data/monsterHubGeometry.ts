@@ -6,6 +6,16 @@ export const HUB_INFLUENCE_OFFSET = 25;
 export const HUB_PARALLEL_OFFSET = 39;
 
 export type Point = { x: number; y: number };
+
+/** Keep the historical endpoints and choose the card borders facing each other. */
+export function parentEndpoints(source: Point, target: Point) {
+	const direction = target.x < source.x ? -1 : 1;
+	return {
+		direction,
+		from: { x: source.x + direction * HUB_PARENT_PORT, y: source.y },
+		to: { x: target.x - direction * HUB_PARENT_PORT, y: target.y },
+	};
+}
 type Bounds = { minX: number; maxX: number; minY: number; maxY: number };
 type Segment = { start: Point; end: Point; dx: number; dy: number; length: number; box: Bounds };
 export type Route = {

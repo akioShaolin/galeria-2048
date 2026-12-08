@@ -6,6 +6,10 @@ O mapa não é uma árvore genealógica rígida nem um grafo de dependências de
 
 Toda relação precisa ter uma razão histórica real e confirmada pelo autor.
 
+Para editar relações e comparar otimizações sem publicá-las, use o
+[Monster Hub Studio](STUDIO.md), em `127.0.0.1:4096` (`npm run studio`).
+Essa ferramenta não integra o site em `dist/`.
+
 ## Arquitetura
 
 ```text
@@ -46,8 +50,10 @@ O adaptador `buildMonsterHubGraph()` combina o acervo publicado com as relaçõe
 
 - [`monsterHubLayout.ts`](../../src/data/monsterHubLayout.ts) atribui colunas, prepara os blocos familiares e coordena as passagens de otimização.
 - [`monsterHubRefinement.ts`](../../src/data/monsterHubRefinement.ts) avalia a organização visual e testa deslocamentos verticais com novo roteamento.
+- [`monsterHubLayoutConfig.ts`](../../src/data/monsterHubLayoutConfig.ts) valida a função objetivo, os limites e a configuração canônica salva em `monsterHubLayoutSettings.json`.
 - [`monsterHubRoutes.ts`](../../src/data/monsterHubRoutes.ts) verifica cruzamentos e cartões, testa troncos de parentesco e ajusta curvas secundárias.
 - [`monsterHubGeometry.ts`](../../src/data/monsterHubGeometry.ts) fornece a geometria usada nessas verificações. As posições e os trajetos chegam prontos ao navegador.
+- [`monsterHubPresentation.ts`](../../src/data/monsterHubPresentation.ts) e [`monsterHubGraphStyle.ts`](../../src/data/monsterHubGraphStyle.ts) preparam a mesma apresentação para o mapa público e a simulação local.
 
 ### `src/components/LineageGraph.astro`
 
@@ -95,7 +101,7 @@ Uma aresta representa uma relação cadastrada em `relationships.ts`.
 
 ### Layout
 
-O Astro calcula as posições em `src/data/monsterHubLayout.ts` e as entrega ao Cytoscape como layout `preset`. As relações de `parentesco` determinam a ordem obrigatória das colunas, da esquerda (ascendentes) para a direita (descendentes). Uma `influencia` pode orientar a posição nesse mesmo sentido se não criar um ciclo. `paralelo` não impõe uma direção nem muda o parentesco.
+O Astro calcula as posições em `src/data/monsterHubLayout.ts` e as entrega ao Cytoscape como layout `preset`. As relações de `parentesco` organizam as colunas iniciais, da esquerda (ascendentes) para a direita (descendentes). Uma `influencia` também pode orientar a posição inicial. A busca pode avaliar a direção visual contrária em ambos os tipos conforme a função objetivo; `paralelo` não impõe uma direção nem muda o parentesco.
 
 Depois de atribuir as colunas, o cálculo ordena os blocos familiares, ajusta
 a altura dos nós e testa alternativas para reduzir cruzamentos. No parentesco,
@@ -121,9 +127,12 @@ ascendente → descendente
 esquerda      direita
 ```
 
-Um descendente precisa ficar à direita de cada ascendente, e uma linha de
-parentesco não pode atravessar outra caixa. A redução de cruzamentos entre
-parentescos vem depois dessas duas restrições. Arestas longas usam segmentos
+**Descendentes à esquerda** conta cada aresta de parentesco que aponta para
+a esquerda. É uma preferência configurável, não uma restrição obrigatória.
+O modo lexicográfico padrão a considera antes dos cruzamentos; no modo
+ponderado o peso padrão é 1 por aresta. Ascendente e descendente devem
+estar em colunas distintas, e a linha não pode atravessar outra caixa nem
+recuar no sentido contrário ao destino. Arestas longas usam segmentos
 horizontais em faixas virtuais nas colunas intermediárias. As faixas não são
 nós do acervo.
 
@@ -143,7 +152,7 @@ horizontal acima do Curve Lab e inclinar apenas na chegada.
 influenciador → influenciado
 ```
 
-Sempre que possível, o influenciador deve aparecer à esquerda do influenciado.
+Por padrão, o influenciador à esquerda é uma preferência, não uma restrição.
 
 A influência usa uma curva quadrática tracejada. Para medir cruzamentos, a
 curva liga os centros dos cartões. A verificação também testa a curva visível,
@@ -153,7 +162,7 @@ uma vez. Passar atrás de uma caixa não é colisão. No desenho, os cartões
 ficam sobre as arestas e a seta permanece visível na borda. A busca pode mudar a ordem
 vertical ou a curvatura para evitar cruzamentos com outras influências e
 com a genealogia. Uma influência pode apontar para a esquerda quando
-orientar a coluna no outro sentido criaria um ciclo.
+a função objetivo preferir essa posição; origem e destino no cadastro não mudam.
 
 ### Paralelo
 
@@ -175,7 +184,7 @@ têm prioridade menor. Paralelos não determinam gerações do grafo.
 Quando uma saída muito inclinada precisa alcançar uma faixa virtual, o
 algoritmo pode substituir a diagonal inicial por um tronco compartilhado num
 espaço livre entre colunas. Os ramos sobem ou descem nesse espaço e depois
-seguem à direita, nunca voltam à esquerda. Toda a rota é conferida contra
+seguem no sentido do destino, sem recuar. Toda a rota é conferida contra
 os cartões, inclusive o tronco, as dobras e as saídas. A rota anterior é
 mantida se a alternativa atravessar um cartão ou piorar os cruzamentos na
 ordem de prioridades. Em empate, a busca pode adotar o tronco para tornar a
@@ -237,18 +246,25 @@ O resultado deve deixar visível **quem gerou quem** antes mesmo da leitura dos 
 
 ### Otimização iterativa de cruzamentos
 
-A comparação é lexicográfica: o primeiro critério que difere decide. A
-busca aplica a seguinte ordem:
+A validade vem antes do objetivo: cartões não se sobrepõem e linhas de
+parentesco ligam colunas distintas, sem recuar nem atravessar cartões. A configuração
+compartilhada tem dois modos. O padrão é lexicográfico (o primeiro
+critério diferente decide), com esta ordem:
 
-1. Respeitar as restrições estruturais: cartões não se sobrepõem e as
-   linhas de parentesco seguem para a direita sem atravessar cartões.
-2. Minimizar cruzamentos entre dois parentescos.
-3. Minimizar os cruzamentos ligados a influências: influência–influência
-   e influência–parentesco, somados para a decisão e medidos separadamente.
-4. Minimizar cruzamentos que envolvam pelo menos um paralelo.
-5. Preferir menos lacunas entre irmãos e melhor alinhamento familiar.
-6. Reduzir a altura ocupada e o comprimento dos trajetos; em empate,
-   preferir menor desvio do desenho inicial.
+1. descendentes à esquerda;
+2. cruzamentos entre parentescos;
+3. total de cruzamentos ligados a influências;
+4. influências para a esquerda;
+5. cruzamentos envolvendo paralelos;
+6. lacunas entre irmãos;
+7. desalinhamento familiar;
+8. altura ocupada;
+9. comprimento das arestas;
+10. deslocamento do desenho inicial.
+
+No modo ponderado, cada medida é dividida por sua unidade de referência
+e multiplicada por um peso; os termos são somados. Pesos e ordem são
+independentes. Os dois modos e suas unidades são detalhados no [Studio](STUDIO.md).
 
 Assim, uma proposta válida pode separar irmãos, sair do alinhamento ou ocupar
 mais espaço quando reduz um cruzamento de maior prioridade.
@@ -259,15 +275,18 @@ Também testa trocas individuais através das fronteiras dos blocos, sem
 vetar novas lacunas. Em seguida, experimenta curvaturas, ramos livres,
 chegadas com uma única diagonal e troncos compartilhados.
 
-Se ainda houver cruzamentos, `monsterHubRefinement.ts` prioriza os cartões
+Se houver conflitos, `monsterHubRefinement.ts` prioriza os cartões
 nas arestas que se cruzam. Testa alturas nas faixas livres da própria coluna,
 inclusive antes do primeiro cartão e depois do último, trocas com outros
-cartões e deslocamentos de um par isolado de parentesco. Alterna entre
-cartões para não gastar todo o orçamento em um único nó. Uma seleção
+cartões, deslocamentos de pares e mudanças de coluna. Alterna entre
+cartões para não gastar todo o orçamento em um único nó. Cada cartão
+experimenta cedo uma vaga próxima e as extremidades livres da coluna.
+Isso muda a ordem, não o número máximo de tentativas. Uma seleção
 diversificada das posições mais promissoras é avaliada também com novo
 roteamento: mover um cartão e ajustar as curvas juntos pode ser melhor
 mesmo quando mover o cartão sozinho, com as curvas anteriores, piora o
-resultado. Só se adota a alternativa que melhora a pontuação final.
+resultado. Só se adota a alternativa que melhora a pontuação do componente
+inteiro, não uma estimativa da aresta isolada.
 
 `monsterHubGeometry.ts` usa os segmentos de parentesco e amostra as curvas
 secundárias a partir dos centros dos nós. A pontuação conta pares de arestas
@@ -278,9 +297,11 @@ as setas.
 
 A busca por trocas de ordem para, por componente, com **96 tentativas
 consecutivas sem melhora**, **320 propostas avaliadas** no total, falta de
-alternativas ou ausência de cruzamentos. O refinamento vertical faz até
-**4 rodadas**, com até **240 posições avaliadas** e **10 alternativas
-roteadas novamente** por rodada. Para limitar o custo, reutiliza as curvas
+alternativas ou critério de parada (no padrão, ausência de cruzamentos).
+O refinamento faz, no padrão, até **4 rodadas**, com até **240 propostas
+verticais**, **64 de coluna** e **10 alternativas roteadas novamente**
+por rodada. Os limites são configuráveis dentro de faixas seguras.
+Para limitar o custo, reutiliza as curvas
 e os testes de interseção dos pares de arestas que não mudaram, mas continua
 checando as caixas contra o parentesco em cada proposta.
 
@@ -415,7 +436,8 @@ Usar um multímetro, computador, biblioteca ou ferramenta durante outro trabalho
 
 ## Adicionando uma relação
 
-Edite apenas `src/data/relationships.ts`:
+Edite `src/data/relationships.ts` diretamente ou use a revisão de alterações
+do [Studio](STUDIO.md):
 
 ```ts
 {

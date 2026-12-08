@@ -1,0 +1,35 @@
+{
+	"mode": "weighted",
+	"order": [
+		"ancestryBackward",
+		"ancestry",
+		"influence",
+		"backward",
+		"parallel",
+		"family",
+		"alignment",
+		"compactness",
+		"length",
+		"displacement"
+	],
+	"weights": {
+		"ancestryBackward": 1,
+		"ancestry": 2,
+		"influence": 2,
+		"backward": 1,
+		"parallel": 0.15,
+		"family": 0.05,
+		"alignment": 0.015,
+		"compactness": 0.21,
+		"length": 0,
+		"displacement": 0.002
+	},
+	"search": {
+		"orderEvaluations": 320,
+		"stagnation": 96,
+		"rounds": 4,
+		"vertical": 240,
+		"columns": 64,
+		"reroutes": 10
+	}
+}

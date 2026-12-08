@@ -3,6 +3,7 @@ import {
 	relationshipLabels,
 	relationships,
 	validateRelationships,
+	type ContentRelationship,
 	type RelationshipKind,
 } from "./relationships";
 
@@ -33,14 +34,14 @@ export type MonsterHubGraph = {
 	edges: Array<{ data: MonsterHubEdgeData }>;
 };
 
-export function buildMonsterHubGraph(): MonsterHubGraph {
-	validateRelationships();
+export function buildMonsterHubGraph(relations: ContentRelationship[] = relationships): MonsterHubGraph {
+	validateRelationships(relations);
 
 	const publishedItems = archive
 		.filter((item): item is typeof item & { url: string } => Boolean(item.url))
 		.sort((a, b) => a.id.localeCompare(b.id, "pt-BR"));
 	const publishedIds = new Set(publishedItems.map((item) => item.id));
-	const publishedRelationships = relationships
+	const publishedRelationships = relations
 		.filter(({ source, target }) => publishedIds.has(source) && publishedIds.has(target))
 		.sort((a, b) => a.id.localeCompare(b.id, "pt-BR"));
 	const connectedIds = new Set(

@@ -536,6 +536,7 @@ export function validateRelationships(relations = relationships): void {
 		if (knownIds.has(relation.source) && !publishedIds.has(relation.source)) errors.push(`${prefix}: origem sem rota publicada "${relation.source}".`);
 		if (knownIds.has(relation.target) && !publishedIds.has(relation.target)) errors.push(`${prefix}: destino sem rota publicada "${relation.target}".`);
 		if (relation.source === relation.target) errors.push(`${prefix}: autorrelação não é permitida.`);
+		if (!Object.hasOwn(relationshipLabels, relation.kind)) errors.push(`${prefix}: tipo inválido.`);
 
 		if (relation.kind === "paralelo") {
 			const parallelKey = [relation.source, relation.target].sort().join("::");

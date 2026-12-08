@@ -1,41 +1,14 @@
 ---
 import type { MonsterHubGraph } from "../data/monsterHub";
-import { buildMonsterHubLayout, parentSegmentStyle } from "../data/monsterHubLayout";
+import { buildMonsterHubLayout } from "../data/monsterHubLayout";
+import { nodePalette, positionMonsterHubGraph } from "../data/monsterHubPresentation";
 
 interface Props {
 	graph: MonsterHubGraph;
 }
 
 const { graph } = Astro.props;
-const nodePalette = {
-	projetos: { label: "Projetos", accent: "#66d4ad", surface: "#0d221d" },
-	artigos: { label: "Artigos", accent: "#b8a1f5", surface: "#1d1729" },
-	oficina: { label: "Casos de oficina", accent: "#f0cf78", surface: "#241e13" },
-};
-const { positions, parentBends, secondaryOffsets, initialFocusNodeId } = buildMonsterHubLayout(graph);
-const serializedGraph = JSON.stringify({
-	initialFocusNodeId,
-	nodes: graph.nodes.map((node) => {
-		const section = node.data.url.split("/")[1];
-		const { accent, surface } = section === "artigos" || section === "oficina"
-			? nodePalette[section]
-			: nodePalette.projetos;
-		return {
-			...node,
-			position: positions[node.data.id],
-			data: { ...node.data, accent, surface },
-		};
-	}),
-	edges: graph.edges.map((edge) => {
-		const { id, source, target } = edge.data;
-		const bends = parentBends[id];
-		const offset = secondaryOffsets[id];
-		if (offset !== undefined) return { ...edge, style: { "control-point-distances": offset } };
-		return bends?.length
-			? { ...edge, classes: "has-bends", style: parentSegmentStyle(positions[source], positions[target], bends) }
-			: edge;
-	}),
-}).replace(/</g, "\\u003c");
+const serializedGraph = JSON.stringify(positionMonsterHubGraph(graph, buildMonsterHubLayout(graph))).replace(/</g, "\\u003c");
 const nodeById = new Map(graph.nodes.map(({ data }) => [data.id, data]));
 const relationsByKind = {
 	parentesco: graph.edges.filter(({ data }) => data.kind === "parentesco"),
@@ -175,8 +148,7 @@ const relationsByKind = {
 		type NodeSingular,
 	} from "cytoscape";
 	import type { MonsterHubGraph, MonsterHubNodeData } from "../data/monsterHub";
-	import { HUB_NODE_WIDTH, HUB_NODE_HEIGHT } from "../data/monsterHubLayout";
-	import { HUB_INFLUENCE_OFFSET, HUB_NODE_BORDER, HUB_PARALLEL_OFFSET, HUB_PARENT_PORT } from "../data/monsterHubGeometry";
+	import { hubGraphStyles } from "../data/monsterHubGraphStyle";
 
 	type PositionedGraph = {
 		nodes: Array<NodeDefinition & MonsterHubGraph["nodes"][number]>;
@@ -392,80 +364,7 @@ const relationsByKind = {
 			maxZoom: MAX_ZOOM,
 			boxSelectionEnabled: false,
 			autoungrabify: true,
-			style: [
-				{
-					selector: "node",
-					style: {
-						label: "data(graphLabel)",
-						shape: "round-rectangle",
-						width: HUB_NODE_WIDTH,
-						height: HUB_NODE_HEIGHT,
-						"background-color": "data(surface)",
-						"border-color": "data(accent)",
-						"border-width": HUB_NODE_BORDER,
-						color: "#f0f2f2",
-						"font-family": "Courier New, monospace",
-						"font-size": 14,
-						"font-weight": 600,
-						"text-wrap": "wrap",
-						"text-max-width": "198px",
-						"text-halign": "center",
-						"text-valign": "center",
-						"line-height": 1.35,
-						"overlay-opacity": 0,
-					},
-				},
-				{
-					selector: "edge",
-					style: {
-						width: 2,
-						"curve-style": "bezier",
-						"line-color": "#64727a",
-						"target-arrow-color": "#64727a",
-						"target-arrow-shape": "triangle",
-						"arrow-scale": 1.15,
-						"overlay-opacity": 0,
-					},
-				},
-				{
-					selector: 'edge[kind = "parentesco"]',
-					style: {
-						"curve-style": "straight",
-						// Fixed ports keep shared segments aligned even when focus thickens a card's border.
-						"source-endpoint": `${HUB_PARENT_PORT}px 0px`,
-						"target-endpoint": `${-HUB_PARENT_PORT}px 0px`,
-						// @ts-expect-error O Cytoscape aceita "endpoints" em execução, mas ainda não o declara no tipo.
-						"edge-distances": "endpoints",
-						"line-color": "#00d9ff",
-						"target-arrow-color": "#00d9ff",
-						"z-index": 2,
-						width: 3,
-					},
-				},
-				{
-					selector: 'edge[kind = "parentesco"].has-bends',
-					style: { "curve-style": "segments" },
-				},
-				{
-					selector: 'edge[kind = "influencia"]',
-					style: {
-						"curve-style": "unbundled-bezier", "edge-distances": "node-position", "control-point-distances": HUB_INFLUENCE_OFFSET, "control-point-weights": 0.5,
-						"line-color": "#ff8a00", "target-arrow-color": "#ff8a00", "line-style": "dashed",
-					},
-				},
-				{
-					selector: 'edge[kind = "paralelo"]',
-					style: {
-						"curve-style": "unbundled-bezier", "edge-distances": "node-position", "control-point-distances": HUB_PARALLEL_OFFSET, "control-point-weights": 0.5,
-						"line-color": "#ff20c7", "target-arrow-shape": "none", "line-style": "dotted", width: 2,
-					},
-				},
-				{ selector: ".is-dimmed", style: { opacity: 0.12 } },
-				{ selector: "node.is-neighbor", style: { "border-color": "#f0f2f2", "border-width": 2 } },
-				{ selector: "node.is-focus", style: { "border-color": "#cfff00", "border-width": 4 } },
-				{ selector: "edge.is-neighbor", style: { opacity: 1, "z-index": 20 } },
-				{ selector: "edge.is-focus", style: { width: 5, "z-index": 30 } },
-			],
+			style: hubGraphStyles,
 		});
 
 		cy.on("tap", "node", (event: EventObject) => showNode(event.target as NodeSingular));

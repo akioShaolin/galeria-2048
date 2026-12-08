@@ -29,6 +29,8 @@ Use a infraestrutura compartilhada da Galeria (`InteractiveChart` ou o controlad
 
 Para alterar relações, layout ou interações do Monster Hub, leia `docs/monster-hub/README.md`. Os demais guias e componentes estão em `docs/README.md`.
 
+O [Monster Hub Studio](docs/monster-hub/STUDIO.md) roda com `npm run studio` em `127.0.0.1:4096`. Mantenha sua interface e APIs fora de `public/`, das rotas Astro e do build público. Use o mesmo motor validado da Galeria; regras estruturais não são pesos. Simular não grava arquivos, salvar exige revisão explícita e nunca autoriza publicação Git.
+
 # 1. Sobre o projeto
 
 A **Galeria -2048** é um acervo pessoal e público mantido por **akioShaolin**.

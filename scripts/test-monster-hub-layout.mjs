@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { buildMonsterHubLayout, HUB_NODE_HEIGHT, HUB_NODE_WIDTH, optimizeMonsterHubOrder, parentSegmentStyle } from "../src/data/monsterHubLayout.ts";
 import { crossesNode, HUB_INFLUENCE_OFFSET, HUB_PARALLEL_OFFSET, makeRoute, routesCross, secondaryPoints, visibleSecondaryPoints } from "../src/data/monsterHubGeometry.ts";
 import { assessRoutes, createRouteAssessor, crossingScore, lessThan, routeSharedTrunks, routeSingleApproaches } from "../src/data/monsterHubRoutes.ts";
-import { layoutScore, refineMonsterHubGeometry } from "../src/data/monsterHubRefinement.ts";
+import { geometryMetrics, layoutScore, refineMonsterHubGeometry } from "../src/data/monsterHubRefinement.ts";
 
 const graph = (ids, relations) => ({
 	nodes: ids.map((id) => ({ data: { id } })),
@@ -207,12 +207,12 @@ test("uma lacuna familiar perde o desempate, mas não veta uma alternativa com m
 	assert.equal(before.counts.ancestry, after.counts.ancestry);
 	assert.equal(before.counts.mixed, 1);
 	assert.equal(after.counts.mixed, 0);
-	const beforeScore = layoutScore(start, before, ancestry, start);
-	const afterScore = layoutScore(alternative, after, ancestry, start);
-	assert.equal(beforeScore[3], 0);
-	assert.equal(afterScore[3], 1);
+	const beforeScore = layoutScore(start, before, edges, start);
+	const afterScore = layoutScore(alternative, after, edges, start);
+	assert.equal(geometryMetrics(start, before, edges, start).family, 0);
+	assert.equal(geometryMetrics(alternative, after, edges, start).family, 1);
 	assert.ok(lessThan(afterScore, beforeScore));
-	assert.ok(lessThan(beforeScore.slice(3), afterScore.slice(3)));
+	assert.ok(lessThan(beforeScore.slice(4), afterScore.slice(4)));
 	// Also run the real search: other valid moves may avoid splitting the family.
 	const optimized = refineMonsterHubGeometry(start, edges, 180).geometry;
 	assert.equal(assessRoutes(optimized, edges).counts.mixed, 0);

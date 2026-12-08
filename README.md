@@ -45,6 +45,7 @@ O servidor de desenvolvimento do Astro fica disponível normalmente em `http://l
 | Comando | Ação |
 | --- | --- |
 | `npm run dev` | Inicia o servidor de desenvolvimento |
+| `npm run studio` | Abre o Monster Hub Studio em `http://127.0.0.1:4096/` (somente local) |
 | `npm run build` | Gera o site estático em `dist/` |
 | `npm run preview` | Visualiza localmente o build de produção |
 | `npm run astro -- --help` | Exibe os comandos disponíveis do Astro |
@@ -60,6 +61,7 @@ src/data/               Projetos, artigos, oficina, acervo, áreas e relações
 src/layouts/            Layout base do site
 src/pages/              Rotas e páginas
 src/styles/global.css   Tokens e estilos globais
+studio/                 Editor e laboratório locais do Monster Hub (fora de dist/)
 AGENTS.md               Referência visual, editorial e técnica
 CLAUDE.md               Espelho das instruções canônicas de AGENTS.md
 ```
@@ -84,6 +86,7 @@ Imagens ampliáveis usam `EditorialImage.astro` junto de `ImageLightbox.astro`. 
 ## Guias técnicos
 
 - [Monster Hub](docs/monster-hub/README.md) — cadastro histórico, validação e layout do grafo.
+- [Monster Hub Studio](docs/monster-hub/STUDIO.md) — simulação dos modos de otimização, editor histórico e gravação local com revisão.
 - [Gráficos interativos](docs/interactive-charts/README.md) — dados locais, zoom, inspeção e exemplos do CURVE LAB.
 - [Artefatos 3D](docs/3d-artifacts/README.md) — modelos GLB, fontes históricas e inspeção de placas e peças.
 - [Índice da documentação](docs/README.md) — edição, componentes compartilhados e Construção Espectral.

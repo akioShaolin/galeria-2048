@@ -1,10 +1,11 @@
 import type { MonsterHubGraph } from "./monsterHub";
-import { HUB_NODE_HEIGHT, HUB_NODE_WIDTH, HUB_PARENT_PORT, type Point } from "./monsterHubGeometry.ts";
+import { HUB_NODE_HEIGHT, HUB_NODE_WIDTH, parentEndpoints, type Point } from "./monsterHubGeometry.ts";
 import {
-	crossingScore, createRouteAssessor, emptyCrossings, lessThan as better, routeSecondaryCurves, routeSharedTrunks, routeSingleApproaches,
+	assessRoutes, crossingScore, createRouteAssessor, emptyCrossings, lessThan as better, routeSecondaryCurves, routeSharedTrunks, routeSingleApproaches,
 	type CrossingCounts, type Geometry, type RouteAssessor,
 } from "./monsterHubRoutes.ts";
-import { layoutScore, refineMonsterHubGeometry } from "./monsterHubRefinement.ts";
+import { geometryMetrics, layoutScore, refineMonsterHubGeometry } from "./monsterHubRefinement.ts";
+import { layoutCriteria, layoutObjective, monsterHubLayoutConfig, type LayoutConfig, type LayoutMetrics } from "./monsterHubLayoutConfig.ts";
 
 export { HUB_NODE_HEIGHT, HUB_NODE_WIDTH } from "./monsterHubGeometry.ts";
 const COLUMN_STEP = HUB_NODE_WIDTH + 156;
@@ -19,9 +20,10 @@ const isLane = (id: string) => id.startsWith("\0");
 export const HUB_SEARCH_LIMITS = { stagnation: 96, evaluations: 320 };
 
 type Evaluation = { counts: CrossingCounts; score: number[]; valid: boolean };
-type LayoutDiagnostics = {
+export type LayoutDiagnostics = {
 	initial: CrossingCounts; final: CrossingCounts;
 	evaluations: number; improvements: number; elapsedMs: number;
+	rounds: number; rejected: number; reasons: string[]; metrics: LayoutMetrics; objective: number[];
 };
 
 /** First improvement, then restart the same deterministic neighborhood from the new best. */
@@ -30,21 +32,24 @@ export function optimizeMonsterHubOrder<T>(
 	candidates: (current: T) => Iterable<T>,
 	evaluate: (candidate: T) => Evaluation,
 	limits = HUB_SEARCH_LIMITS,
+	stopWhen = (result: Evaluation) => crossingScore(result.counts).every((value) => value === 0),
 ) {
 	let best = baseline;
 	const initial = evaluate(best);
 	let result = initial;
 	let evaluations = 0;
 	let improvements = 0;
+	let rejected = 0;
 	let stagnant = 0;
 	const exhausted = () => evaluations >= limits.evaluations || stagnant >= limits.stagnation;
 	// If all crossings are gone, preserve the current composition.
-	const resolved = () => result.valid && crossingScore(result.counts).every((value) => value === 0);
+	const resolved = () => result.valid && stopWhen(result);
 	while (!exhausted() && !resolved()) {
 		let improved = false;
 		for (const candidate of candidates(best)) {
 			const evaluation = evaluate(candidate);
 			evaluations++;
+			if (!evaluation.valid) rejected++;
 			if (evaluation.valid && (!result.valid || better(evaluation.score, result.score))) {
 				best = candidate;
 				result = evaluation;
@@ -58,7 +63,9 @@ export function optimizeMonsterHubOrder<T>(
 		}
 		if (!improved) break;
 	}
-	return { best, initial: initial.counts, final: result.counts, evaluations, improvements };
+	const reason = resolved() ? "objetivo de parada satisfeito" : evaluations >= limits.evaluations ? "limite de propostas"
+		: stagnant >= limits.stagnation ? "limite sem melhora" : "propostas esgotadas";
+	return { best, initial: initial.counts, final: result.counts, evaluations, improvements, rejected, reason };
 }
 
 function median(values: number[]) {
@@ -106,7 +113,7 @@ function assignColumns(ids: string[], edges: Edge[]) {
 		}
 		return false;
 	};
-	// Prioritize ancestry: a conflicting influence can point backward but cannot break the hierarchy.
+	// Start from the historical generations; visual direction may change in refinement.
 	for (const edge of edges) {
 		if (edge.kind === "influencia" && !reaches(edge.target, edge.source)) append(edge);
 	}
@@ -372,15 +379,14 @@ function alignRows(layers: string[][], boundaries: LaneLink[][], { incoming, out
 }
 
 /** Move a root and its exclusive influence leaves together, without touching genealogy. */
-function placeFreeBranches(ids: string[], edges: Edge[], geometry: Geometry, baseline: Geometry, check: RouteAssessor) {
+function placeFreeBranches(ids: string[], edges: Edge[], geometry: Geometry, baseline: Geometry, check: RouteAssessor, config: LayoutConfig) {
 	const incident = new Map(ids.map((id) => [id, [] as Edge[]]));
 	for (const edge of edges) {
 		incident.get(edge.source)!.push(edge);
 		incident.get(edge.target)!.push(edge);
 	}
 	let best = geometry;
-	const ancestry = edges.filter(({ kind }) => kind === "parentesco");
-	let score = layoutScore(best, check(best), ancestry, baseline);
+	let score = layoutScore(best, check(best), edges, baseline, config);
 	for (const root of ids) {
 		const connections = incident.get(root)!;
 		if (connections.some(({ kind, target }) => kind === "parentesco" || (kind === "influencia" && target === root))) continue;
@@ -418,7 +424,7 @@ function placeFreeBranches(ids: string[], edges: Edge[], geometry: Geometry, bas
 				const proposed = { ...base, positions };
 				const evaluated = check(proposed);
 				if (!evaluated.valid) continue;
-				const cost = layoutScore(proposed, evaluated, ancestry, baseline);
+				const cost = layoutScore(proposed, evaluated, edges, baseline, config);
 				if (!better(cost, score)) continue;
 				best = proposed;
 				score = cost;
@@ -428,7 +434,7 @@ function placeFreeBranches(ids: string[], edges: Edge[], geometry: Geometry, bas
 	return best;
 }
 
-function layoutComponent(ids: string[], edges: Edge[], optimize: boolean) {
+function layoutComponent(ids: string[], edges: Edge[], optimize: boolean, config: LayoutConfig) {
 	const columns = assignColumns(ids, edges);
 	const ranks = [...new Set(columns.values())].sort((a, b) => a - b);
 	const rankIndex = new Map(ranks.map((rank, index) => [rank, index]));
@@ -471,10 +477,11 @@ function layoutComponent(ids: string[], edges: Edge[], optimize: boolean) {
 
 	const baseGeometry = geometry(baseline);
 	let selected = baseGeometry;
-	let diagnostics: Omit<LayoutDiagnostics, "elapsedMs"> | undefined;
+	let diagnostics: Omit<LayoutDiagnostics, "elapsedMs" | "objective"> | undefined;
 	if (edges.length > 1) {
 		const geometries = new WeakMap([[baseline, baseGeometry]]);
 		const check = createRouteAssessor(edges);
+		const objective = (candidate: Geometry, result: ReturnType<RouteAssessor>) => layoutScore(candidate, result, edges, baseGeometry, config);
 		const ancestry = edges.filter(({ kind }) => kind === "parentesco");
 		const ancestors = new Map<string, string[]>();
 		for (const { source, target } of ancestry) {
@@ -535,34 +542,46 @@ function layoutComponent(ids: string[], edges: Edge[], optimize: boolean) {
 			const proposed = geometries.get(candidate) ?? geometry(candidate);
 			geometries.set(candidate, proposed);
 			const evaluation = check(proposed);
-			return { valid: evaluation.valid, counts: evaluation.counts, score: layoutScore(proposed, evaluation, ancestry, baseGeometry) };
+			return { valid: evaluation.valid, counts: evaluation.counts, score: objective(proposed, evaluation) };
 		};
-		const result = optimizeMonsterHubOrder(baseline, candidates, evaluate, optimize ? HUB_SEARCH_LIMITS : { evaluations: 0, stagnation: 0 });
+		const simpleStop = config.mode === "lexicographic" && config.order.slice(0, 6).join() === "ancestryBackward,ancestry,influence,backward,parallel,family";
+		const result = optimizeMonsterHubOrder(baseline, candidates, evaluate,
+			{ evaluations: optimize ? config.search.orderEvaluations : 0, stagnation: config.search.stagnation },
+			(result) => simpleStop ? crossingScore(result.counts).every((value) => value === 0) : result.score.every((value) => value === 0));
 		selected = geometries.get(result.best)!;
-		let vertical = { evaluations: 0, improvements: 0 };
+		let vertical = { evaluations: 0, improvements: 0, rounds: 0, rejected: 0, reason: "desabilitado" };
 		if (optimize) {
-			selected = routeSecondaryCurves(selected, edges, check);
-			selected = placeFreeBranches(ids, edges, selected, baseGeometry, check);
-			selected = routeSingleApproaches(selected, edges, check);
-			selected = routeSharedTrunks(selected, edges, COLUMN_STEP, check);
-			selected = routeSecondaryCurves(selected, edges, check);
-			const refined = refineMonsterHubGeometry(selected, edges, ROW_STEP, baseGeometry, check);
+			selected = routeSecondaryCurves(selected, edges, check, objective);
+			selected = placeFreeBranches(ids, edges, selected, baseGeometry, check, config);
+			selected = routeSingleApproaches(selected, edges, check, objective);
+			selected = routeSharedTrunks(selected, edges, COLUMN_STEP, check, objective);
+			selected = routeSecondaryCurves(selected, edges, check, objective);
+			const refined = refineMonsterHubGeometry(selected, edges, ROW_STEP, baseGeometry, check, config, COLUMN_STEP);
 			vertical = refined;
 			selected = refined.geometry;
-			selected = routeSharedTrunks(selected, edges, COLUMN_STEP, check);
+			selected = routeSharedTrunks(selected, edges, COLUMN_STEP, check, objective);
 		}
-		diagnostics = { initial: result.initial, final: check(selected).counts, evaluations: result.evaluations + vertical.evaluations, improvements: result.improvements + vertical.improvements };
+		const evaluated = check(selected);
+		if (!evaluated.valid) throw new Error("[monster-hub] O layout terminou com geometria inválida.");
+		diagnostics = {
+			initial: result.initial, final: evaluated.counts, evaluations: result.evaluations + vertical.evaluations,
+			improvements: result.improvements + vertical.improvements, rounds: vertical.rounds, rejected: result.rejected + vertical.rejected,
+			reasons: [`Ordenação: ${result.reason}`, `Refinamento: ${vertical.reason}`], metrics: geometryMetrics(selected, evaluated, edges, baseGeometry),
+		};
 	}
 
-	const allY = [...selected.positions.values()].map(({ y }) => y);
+	// Reserve the full genealogy corridor when shelves place disconnected components.
+	const allY = [...selected.positions.values(), ...[...selected.bends.values()].flat()].map(({ y }) => y);
+	const allX = [...selected.positions.values()].map(({ x }) => x);
+	const left = Math.min(...allX);
 	const top = Math.min(...allY);
 	const height = HUB_NODE_HEIGHT + Math.max(...allY) - top;
-	const offset = (point: Point) => ({ x: point.x, y: point.y - top + HUB_NODE_HEIGHT / 2 });
+	const offset = (point: Point) => ({ x: point.x - left + HUB_NODE_WIDTH / 2, y: point.y - top + HUB_NODE_HEIGHT / 2 });
 	return {
 		positions: ids.map((id) => [id, offset(selected.positions.get(id)!)] as const),
 		bends: [...selected.bends].map(([id, points]) => [id, points.map(offset)] as const),
 		secondaryOffsets: selected.secondaryOffsets ?? new Map<string, number>(),
-		width: HUB_NODE_WIDTH + (layers.length - 1) * COLUMN_STEP,
+		width: HUB_NODE_WIDTH + Math.max(...allX) - left,
 		height,
 		diagnostics,
 	};
@@ -570,9 +589,11 @@ function layoutComponent(ids: string[], edges: Edge[], optimize: boolean) {
 
 export function buildMonsterHubLayout(graph: MonsterHubGraph, options: {
 	optimize?: boolean;
+	config?: LayoutConfig;
 	onDiagnostics?: (diagnostics: LayoutDiagnostics) => void;
 } = {}) {
 	const start = options.onDiagnostics ? performance.now() : 0;
+	const config = options.config ?? monsterHubLayoutConfig;
 	const ids = graph.nodes.map(({ data }) => data.id).sort(compareId);
 	const edges = graph.edges.map(({ data }) => data).sort((a, b) => compareId(a.id, b.id));
 	const neighbors = new Map(ids.map((id) => [id, new Set<string>()]));
@@ -585,7 +606,7 @@ export function buildMonsterHubLayout(graph: MonsterHubGraph, options: {
 	const groups = connectedComponents(ids, neighbors);
 	const components = groups.map((group) => {
 		const members = new Set(group);
-		return layoutComponent(group, edges.filter(({ source }) => members.has(source)), options.optimize !== false);
+		return layoutComponent(group, edges.filter(({ source }) => members.has(source)), options.optimize !== false, config);
 	});
 	const area = components.reduce((sum, { width, height }) => sum + (width + COMPONENT_GAP) * (height + COMPONENT_GAP), 0);
 	const shelfWidth = Math.max(Math.sqrt(area) * 1.25, ...components.map(({ width }) => width));
@@ -611,21 +632,44 @@ export function buildMonsterHubLayout(graph: MonsterHubGraph, options: {
 
 	const initialFocusNodeId = [...(groups[0] ?? [])]
 		.sort((a, b) => strength.get(b)! - strength.get(a)! || compareId(a, b))[0];
+	const assembled = assessRoutes({
+		positions: new Map(Object.entries(positions)),
+		bends: new Map(Object.entries(parentBends)),
+		secondaryOffsets: new Map(Object.entries(secondaryOffsets)),
+	}, edges);
+	if (!assembled.valid) throw new Error("[monster-hub] A disposição dos componentes violou uma restrição estrutural.");
 	if (options.onDiagnostics) {
 		const result: LayoutDiagnostics = {
 			initial: emptyCrossings(),
-			final: emptyCrossings(),
+			final: assembled.counts,
 			evaluations: 0, improvements: 0, elapsedMs: 0,
+			rounds: 0, rejected: 0, reasons: [],
+			metrics: Object.fromEntries(Object.keys(layoutCriteria).map((key) => [key, 0])) as LayoutMetrics, objective: [],
 		};
 		for (const { diagnostics } of components) {
 			if (!diagnostics) continue;
 			for (const kind of ["ancestry", "influence", "mixed", "parallel"] as const) {
 				result.initial[kind] += diagnostics.initial[kind];
-				result.final[kind] += diagnostics.final[kind];
 			}
 			result.evaluations += diagnostics.evaluations;
 			result.improvements += diagnostics.improvements;
+			result.rounds += diagnostics.rounds;
+			result.rejected += diagnostics.rejected;
+			result.reasons.push(...diagnostics.reasons.filter((reason) => !result.reasons.includes(reason)));
+			for (const key of Object.keys(layoutCriteria) as (keyof LayoutMetrics)[]) result.metrics[key] += diagnostics.metrics[key];
 		}
+		// A component with one edge has no search diagnostics, but still contributes to the objective.
+		for (const component of components.filter(({ diagnostics }) => !diagnostics)) {
+			const positions = new Map(component.positions);
+			const links = edges.filter(({ source }) => positions.has(source));
+			const geometry = { positions, bends: new Map(component.bends), secondaryOffsets: component.secondaryOffsets };
+			const metrics = geometryMetrics(geometry, assessRoutes(geometry, links), links, geometry);
+			for (const key of Object.keys(layoutCriteria) as (keyof LayoutMetrics)[]) result.metrics[key] += metrics[key];
+		}
+		result.metrics.ancestry = assembled.counts.ancestry;
+		result.metrics.influence = assembled.counts.influence + assembled.counts.mixed;
+		result.metrics.parallel = assembled.counts.parallel;
+		result.objective = layoutObjective(result.metrics, config);
 		result.elapsedMs = performance.now() - start;
 		options.onDiagnostics(result);
 	}
@@ -634,12 +678,12 @@ export function buildMonsterHubLayout(graph: MonsterHubGraph, options: {
 
 /** Convert absolute bends to Cytoscape's projection along/across the explicit edge endpoints. */
 export function parentSegmentStyle(source: Point, target: Point, bends: Point[]) {
-	const x = source.x + HUB_PARENT_PORT;
-	const dx = target.x - HUB_PARENT_PORT - x;
-	const dy = target.y - source.y;
+	const { from, to } = parentEndpoints(source, target);
+	const dx = to.x - from.x;
+	const dy = to.y - from.y;
 	const length = Math.hypot(dx, dy);
 	return {
-		"segment-weights": bends.map((bend) => ((bend.x - x) * dx + (bend.y - source.y) * dy) / (length * length)).join(" "),
-		"segment-distances": bends.map((bend) => ((bend.y - source.y) * dx - (bend.x - x) * dy) / length).join(" "),
+		"segment-weights": bends.map((bend) => ((bend.x - from.x) * dx + (bend.y - from.y) * dy) / (length * length)).join(" "),
+		"segment-distances": bends.map((bend) => ((bend.y - from.y) * dx - (bend.x - from.x) * dy) / length).join(" "),
 	};
 }

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Monster Hub Studio — Galeria -2048</title>
+	<link rel="stylesheet" href="/styles.css">
+	<script src="/cytoscape.js" defer></script>
+	<script type="module" src="/app.mjs"></script>
+</head>
+<body>
+	<header class="mast">
+		<div><span class="signal">GALERIA -2048 / FERRAMENTA DE MANUTENÇÃO</span><h1>Monster Hub Studio</h1></div>
+		<p class="badge">AMBIENTE LOCAL · 127.0.0.1:4096</p>
+	</header>
+	<main>
+		<div class="workspace">
+			<section class="map panel" aria-labelledby="map-title">
+				<header class="panel-head"><div><span class="signal">01 / MAPA INTERATIVO</span><h2 id="map-title">Relações em constelação</h2></div>
+					<label>Visualização <select id="view"><option value="candidate">Proposta</option><option value="baseline">Versão em disco</option></select></label>
+				</header>
+				<div class="toolbar">
+					<form id="graph-search"><label for="find">Localizar no mapa</label><div class="group"><input id="find" placeholder="Título, código ou ID" type="search"><button>Localizar</button></div></form>
+					<label>Relações <select id="graph-filter"><option value="">Todas</option><option value="parentesco">Parentesco</option><option value="influencia">Influência</option><option value="paralelo">Paralelo</option></select></label>
+					<div class="group zoom" aria-label="Controles de zoom"><button id="zoom-in" aria-label="Aumentar zoom">+</button><button id="zoom-out" aria-label="Diminuir zoom">−</button><button id="fit">Ajustar</button></div>
+				</div>
+				<div id="graph" role="img" aria-label="Mapa visual das relações. O painel Relações oferece uma alternativa navegável por teclado."></div>
+				<div id="selection" class="selection" aria-live="polite">Selecione um cartão ou uma relação. Arraste o fundo para mover; use a roda ou a pinça para aproximar.</div>
+			</section>
+			<aside class="panel tools" aria-label="Ferramentas do Studio">
+				<nav aria-label="Seções do Studio"><button data-tab="relations" aria-pressed="true">Relações</button><button data-tab="configuration" aria-pressed="false">Otimização</button><button data-tab="diagnostic" aria-pressed="false">Diagnóstico</button><button data-tab="changes" aria-pressed="false">Alterações</button></nav>
+				<section data-panel="relations">
+					<span class="signal">02 / CADASTRO HISTÓRICO</span><h2>Editar relações</h2>
+					<div class="group stack"><label>Buscar na lista <input id="relation-search" type="search" placeholder="ID, projeto ou justificativa"></label><label>Tipo <select id="relation-filter"><option value="">Todos</option><option value="parentesco">Parentesco</option><option value="influencia">Influência</option><option value="paralelo">Paralelo</option></select></label></div>
+					<p id="relation-count" class="muted"></p>
+					<div id="relation-list" class="relation-list" aria-label="Relações cadastradas"></div>
+					<div class="group"><button id="new-relation">Nova relação</button><button id="show-edge">Mostrar aresta</button></div>
+					<form id="relation-form" hidden>
+						<p id="form-title" class="signal"></p>
+						<label>ID estável <input name="id" required maxlength="128"></label>
+						<label>Tipo <select name="kind"><option value="parentesco">Parentesco</option><option value="influencia">Influência</option><option value="paralelo">Paralelo</option></select></label>
+						<p id="direction" class="muted"></p>
+						<div class="group stack"><label id="source-label"><span>Origem</span><select name="source" required></select></label><label id="target-label"><span>Destino</span><select name="target" required></select></label></div>
+						<div class="group stack"><label>Subtipo <input name="subtype" maxlength="128"></label><label>Rótulo <input name="label" maxlength="128"></label></div>
+						<label>Justificativa histórica <textarea name="description" required rows="3" maxlength="4000"></textarea></label>
+						<div class="group"><button class="accent">Aplicar ao rascunho</button><button type="button" id="reverse">Inverter sentido</button><button type="button" id="delete-relation" class="danger">Excluir</button><button type="button" id="cancel-relation">Fechar</button></div>
+					</form>
+				</section>
+				<section data-panel="configuration" hidden>
+					<span class="signal">03 / FUNÇÃO OBJETIVO</span><h2>Otimização</h2>
+					<label>Modo <select id="mode"><option value="lexicographic">Lexicográfico</option><option value="weighted">Ponderado</option></select></label>
+					<p id="mode-help" class="muted"></p>
+					<ol id="criteria" class="criteria"></ol>
+					<details><summary>Orçamento de busca por componente</summary><div id="search-bounds" class="bounds"></div></details>
+					<details><summary>Restrições obrigatórias</summary><p>Cartões não podem se sobrepor. Linhas de parentesco ligam colunas distintas, sem voltar no sentido contrário ao destino nem atravessar cartões alheios. A direção esquerda ou direita é avaliada pelo critério Descendentes à esquerda.</p></details>
+					<button id="reset-config">Restaurar configuração padrão</button>
+				</section>
+				<section data-panel="diagnostic" hidden>
+					<span class="signal">04 / MEDIÇÃO DO MOTOR</span><h2>Diagnóstico</h2>
+					<p class="muted">Compare as métricas brutas. A pontuação de cada desenho obedece ao seu modo, ordem e pesos.</p>
+					<div class="table-scroll"><table><thead><tr><th>Métrica</th><th>Disco</th><th>Proposta</th><th>Diferença</th></tr></thead><tbody id="metrics"></tbody></table></div>
+					<pre id="objective"></pre>
+					<details open><summary>Cruzamentos da visualização ativa</summary><div id="crossing-list" class="relation-list"></div></details>
+				</section>
+				<section data-panel="changes" hidden>
+					<span class="signal">05 / REVISÃO E GRAVAÇÃO LOCAL</span><h2>Alterações</h2>
+					<p>Simular não altera arquivos. Revise e salve cada arquivo separadamente. Publicar é uma operação Git independente e não é feita pelo Studio.</p>
+					<ul id="draft-summary"></ul>
+					<div class="group"><button id="review-relations">Revisar relações</button><button id="review-config">Revisar configuração</button></div>
+					<div class="group"><button id="discard">Descartar rascunho</button><button id="reload">Recarregar do disco</button></div>
+				</section>
+			</aside>
+		</div>
+		<footer class="status-bar"><p id="status" role="status" aria-live="polite">Carregando acervo local…</p><div class="group"><span id="dirty" class="signal"></span><button id="simulate" class="accent" disabled>Simular e comparar</button></div></footer>
+	</main>
+	<dialog id="review-dialog" aria-labelledby="review-title">
+		<h2 id="review-title">Revisão de alterações</h2>
+		<p id="review-file" class="signal"></p>
+		<pre id="diff" tabindex="0" aria-label="Alterações propostas"></pre>
+		<label class="check"><input id="confirm-save" type="checkbox"> Revisei o diff e autorizo gravar apenas este arquivo no repositório local.</label>
+		<div class="group"><button id="save" class="accent" disabled>Salvar arquivo localmente</button><button id="close-review">Cancelar</button></div>
+	</dialog>
+</body>
+</html>
