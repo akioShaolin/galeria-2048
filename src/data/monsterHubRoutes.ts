@@ -16,52 +16,104 @@ export type Geometry = {
 const port = (position: Point, sign: number): Point => ({ x: position.x + sign * HUB_PARENT_PORT, y: position.y });
 const defaultOffset = (kind: Edge["kind"]) => kind === "paralelo" ? HUB_PARALLEL_OFFSET : HUB_INFLUENCE_OFFSET;
 export const crossingScore = ({ ancestry, influence, mixed, parallel }: CrossingCounts) =>
-	[ancestry, influence + mixed, influence, parallel];
+	[ancestry, influence + mixed, parallel];
 
 export function lessThan(a: number[], b: number[]) {
 	const first = a.findIndex((value, i) => value !== b[i]);
 	return first >= 0 && a[first] < b[first];
 }
 
-export function assessRoutes({ positions, bends, secondaryOffsets }: Geometry, edges: Edge[]) {
+const straight: Point[] = [];
+
+function prepareRoute(edge: Edge, from: Point, to: Point, shape: Point[] | number) {
+	const { id, source, target, kind } = edge;
+	const points = typeof shape === "number" ? secondaryPoints(from, to, shape) : [port(from, 1), ...shape, port(to, -1)];
+	const route = makeRoute(source, target, kind, points);
+	const visible = typeof shape !== "number" ? route : makeRoute(source, target, kind, visibleSecondaryPoints(from, to, shape));
+	const length = route.segments.reduce((sum, segment) => sum + segment.length, 0);
+	return { id, route, visible, length };
+}
+
+type PreparedRoute = ReturnType<typeof prepareRoute>;
+type RouteAssessment = {
+	valid: boolean; counts: CrossingCounts; conflicts: Set<string>;
+	byEdge: Map<string, CrossingCounts>; length: number;
+};
+export type RouteAssessor = (geometry: Geometry) => RouteAssessment;
+
+function routesIntersect(a: PreparedRoute, b: PreparedRoute) {
+	return routesCross(a.route, b.route) || ((a.visible !== a.route || b.visible !== b.route) && routesCross(a.visible, b.visible));
+}
+
+function assess(geometry: Geometry, routes: PreparedRoute[], intersect = routesIntersect): RouteAssessment {
 	const counts = emptyCrossings();
 	const conflicts = new Set<string>();
+	const byEdge = new Map<string, CrossingCounts>();
 	let valid = true;
 	let length = 0;
-	const routes = edges.map((edge) => {
-		const { id, source, target, kind } = edge;
-		const from = positions.get(source)!;
-		const to = positions.get(target)!;
-		const offset = secondaryOffsets?.get(id) ?? defaultOffset(kind);
-		const points = kind === "parentesco"
-			? [port(from, 1), ...(bends.get(id) ?? []), port(to, -1)]
-			: secondaryPoints(from, to, offset);
-		const route = makeRoute(source, target, kind, points);
+	const cards = [...geometry.positions];
+	for (const { route, length: routeLength } of routes) {
+		const { source, target, kind } = route;
 		if (kind === "parentesco") {
-			const blocked = [...positions].some(([node, point]) => node !== source && node !== target && crossesNode(route, point));
-			if (blocked || from.x >= to.x || route.segments.some(({ dx }) => dx < 0)) valid = false;
+			const blocked = cards.some(([node, point]) => node !== source && node !== target && crossesNode(route, point));
+			if (blocked || geometry.positions.get(source)!.x >= geometry.positions.get(target)!.x || route.segments.some(({ dx }) => dx < 0)) valid = false;
 		}
-		length += route.segments.reduce((sum, segment) => sum + segment.length, 0);
-		const visible = kind === "parentesco" ? route : makeRoute(source, target, kind, visibleSecondaryPoints(from, to, offset));
-		return { id, route, visible };
-	});
-	for (const [i, { id, route: a, visible: drawnA }] of routes.entries()) {
+		length += routeLength;
+	}
+	for (const [i, a] of routes.entries()) {
 		for (let j = i + 1; j < routes.length; j++) {
-			const { id: other, route: b, visible: drawnB } = routes[j];
-			if (!routesCross(a, b) && ((drawnA === a && drawnB === b) || !routesCross(drawnA, drawnB))) continue;
-			conflicts.add(id);
-			conflicts.add(other);
-			counts[a.kind === "paralelo" || b.kind === "paralelo" ? "parallel"
-				: a.kind !== b.kind ? "mixed" : a.kind === "parentesco" ? "ancestry" : "influence"]++;
+			const b = routes[j];
+			if (!intersect(a, b)) continue;
+			const kind = a.route.kind === "paralelo" || b.route.kind === "paralelo" ? "parallel"
+				: a.route.kind !== b.route.kind ? "mixed" : a.route.kind === "parentesco" ? "ancestry" : "influence";
+			counts[kind]++;
+			for (const { id } of [a, b]) {
+				conflicts.add(id);
+				if (!byEdge.has(id)) byEdge.set(id, emptyCrossings());
+				byEdge.get(id)![kind]++;
+			}
 		}
 	}
-	return { valid, counts, conflicts, length };
+	return { valid, counts, conflicts, byEdge, length };
+}
+
+const shapeOf = (geometry: Geometry, { id, kind }: Edge) => kind === "parentesco"
+	? geometry.bends.get(id) ?? straight : geometry.secondaryOffsets?.get(id) ?? defaultOffset(kind);
+
+export function assessRoutes(geometry: Geometry, edges: Edge[]) {
+	return assess(geometry, edges.map((edge) => prepareRoute(edge,
+		geometry.positions.get(edge.source)!, geometry.positions.get(edge.target)!, shapeOf(geometry, edge))));
+}
+
+/** Reuse unchanged paths and pair tests across candidates. Still test all cards against ancestry on every trial. */
+export function createRouteAssessor(edges: Edge[]): RouteAssessor {
+	const paths = edges.map(() => new WeakMap<Point, WeakMap<Point, Map<Point[] | number, PreparedRoute>>>());
+	const pairs = new WeakMap<PreparedRoute, WeakMap<PreparedRoute, boolean>>();
+	const intersect = (a: PreparedRoute, b: PreparedRoute) => {
+		if (!pairs.has(a)) pairs.set(a, new WeakMap());
+		const known = pairs.get(a)!;
+		const result = known.get(b) ?? routesIntersect(a, b);
+		known.set(b, result);
+		return result;
+	};
+	return (geometry) => assess(geometry, edges.map((edge, i) => {
+		const from = geometry.positions.get(edge.source)!;
+		const to = geometry.positions.get(edge.target)!;
+		const shape = shapeOf(geometry, edge);
+		const origins = paths[i];
+		if (!origins.has(from)) origins.set(from, new WeakMap());
+		const destinations = origins.get(from)!;
+		if (!destinations.has(to)) destinations.set(to, new Map());
+		const variants = destinations.get(to)!;
+		if (!variants.has(shape)) variants.set(shape, prepareRoute(edge, from, to, shape));
+		return variants.get(shape)!;
+	}), intersect);
 }
 
 /** Keep the source's height through intermediate columns, then approach the target once. */
-export function routeSingleApproaches(geometry: Geometry, edges: Edge[]) {
+export function routeSingleApproaches(geometry: Geometry, edges: Edge[], check: RouteAssessor = (trial) => assessRoutes(trial, edges)) {
 	let best = geometry;
-	let current = assessRoutes(best, edges);
+	let current = check(best);
 	for (const { id, source, target, kind } of edges) {
 		const existing = best.bends.get(id);
 		if (kind !== "parentesco" || !existing || existing.length < 2) continue;
@@ -73,9 +125,8 @@ export function routeSingleApproaches(geometry: Geometry, edges: Edge[]) {
 		if (Math.abs(from.y - to.y) < 0.01) bends.delete(id);
 		else bends.set(id, [{ x: exit, y: from.y }]);
 		const candidate = { ...best, bends };
-		const evaluated = assessRoutes(candidate, edges);
-		const kinds = Object.keys(current.counts) as (keyof CrossingCounts)[];
-		if (!evaluated.valid || kinds.some(kind => evaluated.counts[kind] > current.counts[kind])) continue;
+		const evaluated = check(candidate);
+		if (!evaluated.valid || lessThan(crossingScore(current.counts), crossingScore(evaluated.counts))) continue;
 		best = candidate;
 		current = evaluated;
 	}
@@ -91,14 +142,14 @@ export function trunkBends(source: Point, target: Point, corridor: number, exist
 	return [{ x: corridor, y: from.y }, { x: corridor, y: exitY }, ...existing];
 }
 
-export function routeSharedTrunks(geometry: Geometry, edges: Edge[], columnStep: number) {
+export function routeSharedTrunks(geometry: Geometry, edges: Edge[], columnStep: number, check: RouteAssessor = (trial) => assessRoutes(trial, edges)) {
 	const families = new Map<string, Edge[]>();
 	for (const edge of edges) if (edge.kind === "parentesco") {
 		if (!families.has(edge.source)) families.set(edge.source, []);
 		families.get(edge.source)!.push(edge);
 	}
 	let best = geometry;
-	let result = assessRoutes(geometry, edges);
+	let result = check(geometry);
 	for (const [id, family] of families) {
 		if (family.length < 2) continue;
 		const source = best.positions.get(id)!;
@@ -118,9 +169,8 @@ export function routeSharedTrunks(geometry: Geometry, edges: Edge[], columnStep:
 				if (next.length) bends.set(id, next);
 			}
 			const proposed = { ...best, bends };
-			const evaluated = assessRoutes(proposed, edges);
-			// Prefer a readable genealogy over a crossing involving a parallel link.
-			if (!evaluated.valid || lessThan(crossingScore(result.counts).slice(0, 3), crossingScore(evaluated.counts).slice(0, 3))) continue;
+			const evaluated = check(proposed);
+			if (!evaluated.valid || lessThan(crossingScore(result.counts), crossingScore(evaluated.counts))) continue;
 			if (!alternate || lessThan(crossingScore(evaluated.counts), crossingScore(alternate.crossings.counts))) {
 				alternate = { geometry: proposed, crossings: evaluated };
 			}
@@ -130,9 +180,9 @@ export function routeSharedTrunks(geometry: Geometry, edges: Edge[], columnStep:
 	return best;
 }
 
-export function routeSecondaryCurves(geometry: Geometry, edges: Edge[]) {
+export function routeSecondaryCurves(geometry: Geometry, edges: Edge[], check: RouteAssessor = (trial) => assessRoutes(trial, edges)) {
 	let best = geometry;
-	let result = assessRoutes(geometry, edges);
+	let result = check(geometry);
 	// Revisit once: a change can make a neighboring curve's alternative usable.
 	for (let pass = 0; pass < 2; pass++) {
 		const initial = best;
@@ -145,7 +195,7 @@ export function routeSecondaryCurves(geometry: Geometry, edges: Edge[]) {
 				if (alternative === offset) secondaryOffsets.delete(id);
 				else secondaryOffsets.set(id, alternative);
 				const candidate = { ...best, secondaryOffsets };
-				const evaluated = assessRoutes(candidate, edges);
+				const evaluated = check(candidate);
 				if (!evaluated.valid || !lessThan(crossingScore(evaluated.counts), crossingScore(result.counts))) continue;
 				best = candidate;
 				result = evaluated;

@@ -1,9 +1,10 @@
 import type { MonsterHubGraph } from "./monsterHub";
 import { HUB_NODE_HEIGHT, HUB_NODE_WIDTH, HUB_PARENT_PORT, type Point } from "./monsterHubGeometry.ts";
 import {
-	assessRoutes, crossingScore, emptyCrossings, lessThan as better, routeSecondaryCurves, routeSharedTrunks, routeSingleApproaches,
-	type CrossingCounts, type Geometry,
+	crossingScore, createRouteAssessor, emptyCrossings, lessThan as better, routeSecondaryCurves, routeSharedTrunks, routeSingleApproaches,
+	type CrossingCounts, type Geometry, type RouteAssessor,
 } from "./monsterHubRoutes.ts";
+import { layoutScore, refineMonsterHubGeometry } from "./monsterHubRefinement.ts";
 
 export { HUB_NODE_HEIGHT, HUB_NODE_WIDTH } from "./monsterHubGeometry.ts";
 const COLUMN_STEP = HUB_NODE_WIDTH + 156;
@@ -38,7 +39,7 @@ export function optimizeMonsterHubOrder<T>(
 	let stagnant = 0;
 	const exhausted = () => evaluations >= limits.evaluations || stagnant >= limits.stagnation;
 	// If all crossings are gone, preserve the current composition.
-	const resolved = () => result.valid && result.score.slice(0, 4).every((value) => value === 0);
+	const resolved = () => result.valid && crossingScore(result.counts).every((value) => value === 0);
 	while (!exhausted() && !resolved()) {
 		let improved = false;
 		for (const candidate of candidates(best)) {
@@ -371,14 +372,15 @@ function alignRows(layers: string[][], boundaries: LaneLink[][], { incoming, out
 }
 
 /** Move a root and its exclusive influence leaves together, without touching genealogy. */
-function placeFreeBranches(ids: string[], edges: Edge[], geometry: Geometry) {
+function placeFreeBranches(ids: string[], edges: Edge[], geometry: Geometry, baseline: Geometry, check: RouteAssessor) {
 	const incident = new Map(ids.map((id) => [id, [] as Edge[]]));
 	for (const edge of edges) {
 		incident.get(edge.source)!.push(edge);
 		incident.get(edge.target)!.push(edge);
 	}
 	let best = geometry;
-	let result = assessRoutes(best, edges);
+	const ancestry = edges.filter(({ kind }) => kind === "parentesco");
+	let score = layoutScore(best, check(best), ancestry, baseline);
 	for (const root of ids) {
 		const connections = incident.get(root)!;
 		if (connections.some(({ kind, target }) => kind === "parentesco" || (kind === "influencia" && target === root))) continue;
@@ -414,58 +416,13 @@ function placeFreeBranches(ids: string[], edges: Edge[], geometry: Geometry) {
 					positions.get(target)!.x <= point.x,
 				))) continue;
 				const proposed = { ...base, positions };
-				const evaluated = assessRoutes(proposed, edges);
-				if (!evaluated.valid || evaluated.length >= result.length ||
-					(Object.keys(result.counts) as (keyof CrossingCounts)[]).some((key) => evaluated.counts[key] > result.counts[key])) continue;
+				const evaluated = check(proposed);
+				if (!evaluated.valid) continue;
+				const cost = layoutScore(proposed, evaluated, ancestry, baseline);
+				if (!better(cost, score)) continue;
 				best = proposed;
-				result = evaluated;
+				score = cost;
 			}
-		}
-	}
-	return best;
-}
-
-/** Try clearing a conflict by moving an entire two-card family in its existing columns. */
-function placeShortParentPairs(geometry: Geometry, edges: Edge[]) {
-	const ancestry = edges.filter(({ kind }) => kind === "parentesco");
-	const influences = edges.filter(({ kind }) => kind === "influencia");
-	const priority = (counts: CrossingCounts) => crossingScore(counts).slice(0, 3);
-	let best = geometry;
-	let result = assessRoutes(best, edges);
-	for (const { id, source, target } of ancestry) {
-		if (!result.counts.influence && !result.counts.mixed) break;
-		if (best.bends.get(id)?.length || ancestry.some(edge => edge.id !== id &&
-			[edge.source, edge.target].some(node => node === source || node === target))) continue;
-		if (!influences.some(edge => result.conflicts.has(edge.id) &&
-			[edge.source, edge.target].some(node => node === source || node === target))) continue;
-		const from = best.positions.get(source)!;
-		const to = best.positions.get(target)!;
-		const outside = [...best.positions].filter(([node]) => node !== source && node !== target).map(([, point]) => point);
-		if (!outside.length) continue;
-		const top = Math.min(...outside.map(({ y }) => y));
-		const bottom = Math.max(...outside.map(({ y }) => y));
-		const trials: { candidate: Geometry; score: number[]; displacement: number }[] = [];
-		for (let y = top - ROW_STEP; y <= bottom + ROW_STEP; y += ROW_STEP / 4) {
-			if (outside.some((point) => Math.abs(point.y - y) < HUB_NODE_HEIGHT + 24 &&
-				[from, to].some(({ x }) => Math.abs(point.x - x) <= HUB_NODE_WIDTH + 1))) continue;
-			const positions = new Map(best.positions).set(source, { x: from.x, y }).set(target, { x: to.x, y });
-			const candidate: Geometry = { ...best, positions };
-			const evaluated = assessRoutes(candidate, edges);
-			if (!evaluated.valid || evaluated.counts.ancestry > result.counts.ancestry) continue;
-			const displacement = Math.abs(from.y - y) + Math.abs(to.y - y);
-			trials.push({ candidate, score: [...crossingScore(evaluated.counts), displacement], displacement });
-		}
-		trials.sort((a, b) => better(a.score, b.score) ? -1 : better(b.score, a.score) ? 1 : 0);
-		const originalPriority = priority(result.counts);
-		let bestScore = [...crossingScore(result.counts), 0];
-		for (const { candidate, displacement } of trials.slice(0, 6)) {
-			const adjusted = routeSecondaryCurves(candidate, edges);
-			const evaluated = assessRoutes(adjusted, edges);
-			const score = [...crossingScore(evaluated.counts), displacement];
-			if (!better(priority(evaluated.counts), originalPriority) || !better(score, bestScore)) continue;
-			best = adjusted;
-			bestScore = score;
-			result = evaluated;
 		}
 	}
 	return best;
@@ -517,6 +474,7 @@ function layoutComponent(ids: string[], edges: Edge[], optimize: boolean) {
 	let diagnostics: Omit<LayoutDiagnostics, "elapsedMs"> | undefined;
 	if (edges.length > 1) {
 		const geometries = new WeakMap([[baseline, baseGeometry]]);
+		const check = createRouteAssessor(edges);
 		const ancestry = edges.filter(({ kind }) => kind === "parentesco");
 		const ancestors = new Map<string, string[]>();
 		for (const { source, target } of ancestry) {
@@ -524,18 +482,7 @@ function layoutComponent(ids: string[], edges: Edge[], optimize: boolean) {
 			ancestors.get(target)!.push(source);
 		}
 		const familyKey = (id: string) => ancestors.get(id)?.length === 1 ? ancestors.get(id)![0] : undefined;
-		const gaps = (layer: string[]) => {
-			const indices = new Map<string, number[]>();
-			layer.filter((id) => !isLane(id)).forEach((id, row) => {
-				const key = familyKey(id);
-				if (key === undefined) return;
-				if (!indices.has(key)) indices.set(key, []);
-				indices.get(key)!.push(row);
-			});
-			return new Map([...indices].map(([id, rows]) => [id, rows.at(-1)! - rows[0] + 1 - rows.length]));
-		};
-		const allowedGaps = baseline.map(gaps);
-		function* swaps(layer: string[], index: number) {
+		function* swaps(layer: string[]) {
 			const blocks: string[][] = [];
 			for (const id of layer) {
 				const key = familyKey(id);
@@ -554,12 +501,17 @@ function layoutComponent(ids: string[], edges: Edge[], optimize: boolean) {
 					proposals.push([...blocks.slice(0, i), swapped, ...blocks.slice(i + 1)].flat());
 				}
 			}
-			for (const proposal of proposals) {
-				if ([...gaps(proposal)].every(([id, gap]) => gap <= allowedGaps[index].get(id)!)) yield proposal;
+			const signatures = new Set(proposals.map((proposal) => JSON.stringify(proposal)));
+			yield* proposals;
+			// Crossing a family boundary is a presentation trade-off, not a constraint.
+			for (let i = 0; i + 1 < layer.length; i++) {
+				const proposal = [...layer];
+				[proposal[i], proposal[i + 1]] = [proposal[i + 1], proposal[i]];
+				if (!signatures.has(JSON.stringify(proposal))) yield proposal;
 			}
 		}
 		function* candidates(order: string[][]) {
-			const neighborhood = order.map((layer, index) => [...swaps(layer, index)]);
+			const neighborhood = order.map((layer) => [...swaps(layer)]);
 			for (const [i, alternatives] of neighborhood.entries()) {
 				for (const layer of alternatives) {
 					const candidate = [...order];
@@ -582,24 +534,24 @@ function layoutComponent(ids: string[], edges: Edge[], optimize: boolean) {
 		const evaluate = (candidate: string[][]): Evaluation => {
 			const proposed = geometries.get(candidate) ?? geometry(candidate);
 			geometries.set(candidate, proposed);
-			const { valid, counts, length } = assessRoutes(proposed, edges);
-			const displacement = ids.reduce((sum, id) => sum + Math.abs(proposed.positions.get(id)!.y - baseGeometry.positions.get(id)!.y), 0);
-			const familyGaps = candidate.reduce((sum, layer) => sum + [...gaps(layer).values()].reduce((a, b) => a + b, 0), 0);
-			return { valid, counts, score: [
-				...crossingScore(counts), familyGaps, displacement, length,
-			] };
+			const evaluation = check(proposed);
+			return { valid: evaluation.valid, counts: evaluation.counts, score: layoutScore(proposed, evaluation, ancestry, baseGeometry) };
 		};
 		const result = optimizeMonsterHubOrder(baseline, candidates, evaluate, optimize ? HUB_SEARCH_LIMITS : { evaluations: 0, stagnation: 0 });
 		selected = geometries.get(result.best)!;
+		let vertical = { evaluations: 0, improvements: 0 };
 		if (optimize) {
-			selected = routeSecondaryCurves(selected, edges);
-			selected = placeFreeBranches(ids, edges, selected);
-			selected = routeSingleApproaches(selected, edges);
-			selected = routeSharedTrunks(selected, edges, COLUMN_STEP);
-			selected = routeSecondaryCurves(selected, edges);
-			selected = placeShortParentPairs(selected, edges);
+			selected = routeSecondaryCurves(selected, edges, check);
+			selected = placeFreeBranches(ids, edges, selected, baseGeometry, check);
+			selected = routeSingleApproaches(selected, edges, check);
+			selected = routeSharedTrunks(selected, edges, COLUMN_STEP, check);
+			selected = routeSecondaryCurves(selected, edges, check);
+			const refined = refineMonsterHubGeometry(selected, edges, ROW_STEP, baseGeometry, check);
+			vertical = refined;
+			selected = refined.geometry;
+			selected = routeSharedTrunks(selected, edges, COLUMN_STEP, check);
 		}
-		diagnostics = { initial: result.initial, final: assessRoutes(selected, edges).counts, evaluations: result.evaluations, improvements: result.improvements };
+		diagnostics = { initial: result.initial, final: check(selected).counts, evaluations: result.evaluations + vertical.evaluations, improvements: result.improvements + vertical.improvements };
 	}
 
 	const allY = [...selected.positions.values()].map(({ y }) => y);

@@ -44,7 +44,8 @@ O adaptador `buildMonsterHubGraph()` combina o acervo publicado com as relaçõe
 
 ### Layout e roteamento
 
-- [`monsterHubLayout.ts`](../../src/data/monsterHubLayout.ts) atribui colunas, organiza os blocos familiares e testa o deslocamento de ramos livres.
+- [`monsterHubLayout.ts`](../../src/data/monsterHubLayout.ts) atribui colunas, prepara os blocos familiares e coordena as passagens de otimização.
+- [`monsterHubRefinement.ts`](../../src/data/monsterHubRefinement.ts) avalia a organização visual e testa deslocamentos verticais com novo roteamento.
 - [`monsterHubRoutes.ts`](../../src/data/monsterHubRoutes.ts) verifica cruzamentos e cartões, testa troncos de parentesco e ajusta curvas secundárias.
 - [`monsterHubGeometry.ts`](../../src/data/monsterHubGeometry.ts) fornece a geometria usada nessas verificações. As posições e os trajetos chegam prontos ao navegador.
 
@@ -129,9 +130,9 @@ nós do acervo.
 Quando há espaço, o parentesco longo mantém a altura da saída até passar
 pela última coluna intermediária e faz uma única diagonal até o descendente.
 Se os cartões já estiverem na mesma altura, o trecho pode ser inteiramente
-horizontal. A alternativa só é aceita se não atravessar cartões nem aumentar
-qualquer contagem de cruzamentos; caso contrário, mantém-se o corredor já
-reservado. Por exemplo, **Gateway Modbus → Grid Export Lab** pode passar na
+horizontal. A alternativa só é aceita se respeitar a estrutura e não piorar
+a pontuação de cruzamentos na ordem de prioridades; caso contrário, mantém-se
+o corredor já reservado. Por exemplo, **Gateway Modbus → Grid Export Lab** pode passar na
 horizontal acima do Curve Lab e inclinar apenas na chegada.
 
 ### Influência
@@ -176,9 +177,9 @@ algoritmo pode substituir a diagonal inicial por um tronco compartilhado num
 espaço livre entre colunas. Os ramos sobem ou descem nesse espaço e depois
 seguem à direita, nunca voltam à esquerda. Toda a rota é conferida contra
 os cartões, inclusive o tronco, as dobras e as saídas. A rota anterior é
-mantida se a alternativa atravessar um cartão ou piorar os cruzamentos de
-parentesco e influência. Entre os troncos válidos, a busca ainda prefere
-o que cruza menos paralelos. Não há fusão de arestas: cada seta continua
+mantida se a alternativa atravessar um cartão ou piorar os cruzamentos na
+ordem de prioridades. Em empate, a busca pode adotar o tronco para tornar a
+ramificação mais legível. Não há fusão de arestas: cada seta continua
 independente nos dados, na seleção e no painel. As saídas e chegadas usam
 pontos fixos na borda para que o tronco não se desalinhe quando o foco
 engrossar a borda de um cartão.
@@ -205,18 +206,19 @@ As coordenadas não devem ser cadastradas manualmente por projeto.
 Um ramo livre de parentesco, composto por um influenciador sem influência
 de entrada e seus destinos terminais exclusivos, pode avançar em conjunto
 na direção das demais influências que saem do grupo. A busca testa vagas
-nas colunas existentes. Aceita o movimento se encurtar os trajetos, não
-aumentar as contagens de cruzamentos, não sobrepor cartões nem inverter
-influências que já seguiam para a direita. Os nós fora do bloco não mudam
-de coluna para acomodá-lo.
+nas colunas existentes sem sobrepor cartões nem inverter influências que
+já seguiam para a direita. O movimento é avaliado pela mesma pontuação dos
+demais. Os nós fora do bloco não mudam de coluna para acomodá-lo.
 
-No mapa atual, isso permite mover **6ear e VitalRegistro** em conjunto na
-direção do **Lúmen**, sem deslocar o vínculo de parentesco entre Lúmen e
-Construção Espectral. É um exemplo da regra, não uma exceção por ID.
+A passagem de refinamento também pode deslocar um cartão sozinho na mesma
+coluna, sem obrigar o restante do ramo a acompanhá-lo.
 
 ### Blocos familiares entre colunas
 
-Não centralize cada nó só para equilibrar a coluna. Os descendentes diretos de um mesmo ascendente devem formar uma faixa vertical contínua na coluna seguinte, mesmo que isso deixe áreas vazias. Uma convergência de parentescos pode justificar exceções: um descendente com vários ascendentes não é atribuído arbitrariamente a uma única família.
+Não centralize cada nó só para equilibrar a coluna. Quando os cruzamentos
+empatam, prefira reunir os descendentes diretos de um mesmo ascendente numa
+faixa vertical contínua. Um descendente com vários ascendentes não é
+atribuído arbitrariamente a uma única família na ordenação inicial.
 
 O ascendente deve ficar próximo da mediana vertical dos descendentes diretos. Com um único descendente, prefira a mesma linha horizontal; com vários, procure distribuir o bloco aproximadamente acima e abaixo do ascendente. Se A está acima de B, os descendentes exclusivos de A devem ficar, de preferência, acima dos de B. Essa ordem vale entre cada par de colunas, não apenas na primeira geração.
 
@@ -225,31 +227,47 @@ ordens com e sem blocos e tenta fechar lacunas em coordenação com colunas
 vizinhas. Depois de ordenar as colunas, ajusta as posições pelas medianas
 sem reduzir o espaçamento mínimo. IDs estáveis resolvem empates.
 
-Não preencha uma lacuna se isso separar irmãos, cruzar um ramo ou criar uma diagonal longa. Relações que pulam colunas passam por corredores horizontais reservados nas colunas intermediárias, ligados por segmentos entre colunas. Trajetos de uma mesma família podem compartilhar parte de um corredor se as arestas ainda puderem ser distinguidas.
+Não feche uma lacuna só para compactar o desenho se isso piorar os
+cruzamentos. Relações que pulam colunas passam por corredores horizontais
+reservados nas colunas intermediárias, ligados por segmentos entre colunas.
+Trajetos de uma mesma família podem compartilhar parte de um corredor se
+as arestas ainda puderem ser distinguidas.
 
 O resultado deve deixar visível **quem gerou quem** antes mesmo da leitura dos rótulos. Uma coluna assimétrica é preferível a uma família espalhada.
 
 ### Otimização iterativa de cruzamentos
 
-`monsterHubLayout.ts` usa o desenho de partida como melhor solução inicial.
-Em cada componente conectado, testa trocas adjacentes de nós, irmãos,
-blocos familiares e faixas virtuais na mesma coluna. Também combina algumas
-trocas em duas colunas vizinhas. Nessa etapa, uma proposta não pode abrir
-novas lacunas no bloco de irmãos de pai único nem mudar as colunas.
+A comparação é lexicográfica: o primeiro critério que difere decide. A
+busca aplica a seguinte ordem:
 
-A busca rejeita propostas que invertam um parentesco ou façam suas linhas
-atravessarem caixas. Entre as restantes, compara, nesta ordem: cruzamentos
-entre parentescos; soma dos cruzamentos entre influências e entre influência
-e parentesco (em caso de empate, prefere menos cruzamentos entre influências);
-cruzamentos que envolvem pelo menos um paralelo; lacunas familiares;
-deslocamento em relação ao desenho inicial; e comprimento dos trajetos.
-Depois das trocas verticais, o cálculo testa curvaturas alternativas, o
-deslocamento de ramos livres, chegadas com uma única diagonal e troncos
-compartilhados. Se ainda houver cruzamentos de influência, um parentesco
-isolado de dois cartões pode mudar de linha como bloco, mantendo as colunas
-e sem aumentar cruzamentos de parentesco. Por exemplo, o artigo sobre USB
-HID pode mudar de linha junto com o tr_serialProxy em vez de deslocar só o
-descendente.
+1. Respeitar as restrições estruturais: cartões não se sobrepõem e as
+   linhas de parentesco seguem para a direita sem atravessar cartões.
+2. Minimizar cruzamentos entre dois parentescos.
+3. Minimizar os cruzamentos ligados a influências: influência–influência
+   e influência–parentesco, somados para a decisão e medidos separadamente.
+4. Minimizar cruzamentos que envolvam pelo menos um paralelo.
+5. Preferir menos lacunas entre irmãos e melhor alinhamento familiar.
+6. Reduzir a altura ocupada e o comprimento dos trajetos; em empate,
+   preferir menor desvio do desenho inicial.
+
+Assim, uma proposta válida pode separar irmãos, sair do alinhamento ou ocupar
+mais espaço quando reduz um cruzamento de maior prioridade.
+
+`monsterHubLayout.ts` parte das medianas e testa trocas de irmãos, blocos e
+corredores na mesma coluna, inclusive algumas trocas em colunas vizinhas.
+Também testa trocas individuais através das fronteiras dos blocos, sem
+vetar novas lacunas. Em seguida, experimenta curvaturas, ramos livres,
+chegadas com uma única diagonal e troncos compartilhados.
+
+Se ainda houver cruzamentos, `monsterHubRefinement.ts` prioriza os cartões
+nas arestas que se cruzam. Testa alturas nas faixas livres da própria coluna,
+inclusive antes do primeiro cartão e depois do último, trocas com outros
+cartões e deslocamentos de um par isolado de parentesco. Alterna entre
+cartões para não gastar todo o orçamento em um único nó. Uma seleção
+diversificada das posições mais promissoras é avaliada também com novo
+roteamento: mover um cartão e ajustar as curvas juntos pode ser melhor
+mesmo quando mover o cartão sozinho, com as curvas anteriores, piora o
+resultado. Só se adota a alternativa que melhora a pontuação final.
 
 `monsterHubGeometry.ts` usa os segmentos de parentesco e amostra as curvas
 secundárias a partir dos centros dos nós. A pontuação conta pares de arestas
@@ -258,19 +276,26 @@ e segmentos colineares não contam.
 A geometria tem tolerância numérica e ignora detalhes decorativos, como
 as setas.
 
-Cada melhoria substitui a melhor solução e reinicia a contagem de
-tentativas sem melhora. Por componente, a busca para com **96 tentativas
+A busca por trocas de ordem para, por componente, com **96 tentativas
 consecutivas sem melhora**, **320 propostas avaliadas** no total, falta de
-alternativas ou ausência de cruzamentos. A ordem das propostas
-é estável, sem sorteio. Cada avaliação compara arestas aos pares, mas
-descarta pares e segmentos com caixas delimitadoras disjuntas. O custo
-fica no build, não em cada interação. `onDiagnostics` recebe contagens
-antes e depois, tentativas de ordenação, melhorias de ordenação e tempo total; `optimize: false`
-permite comparar com o desenho inicial.
+alternativas ou ausência de cruzamentos. O refinamento vertical faz até
+**4 rodadas**, com até **240 posições avaliadas** e **10 alternativas
+roteadas novamente** por rodada. Para limitar o custo, reutiliza as curvas
+e os testes de interseção dos pares de arestas que não mudaram, mas continua
+checando as caixas contra o parentesco em cada proposta.
+
+A ordem das propostas é estável, sem sorteio. O custo fica no build, não em
+cada interação. `onDiagnostics` recebe as contagens antes e depois, o
+total de propostas de ordem e posição, o número de melhorias adotadas
+nessas passagens e o tempo total. `optimize: false` permite comparar com o
+desenho inicial.
 
 Alguns cruzamentos são inevitáveis sob essas restrições. Dois pais que
 compartilham os mesmos dois filhos em colunas vizinhas são um exemplo:
 trocar a ordem muda quais arestas se cruzam, não elimina o cruzamento.
+Fora de casos como esse, cruzamentos restantes indicam que a busca não
+encontrou uma alternativa melhor dentro do orçamento, não que ela seja
+impossível.
 
 ### Determinismo
 

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildMonsterHubLayout, HUB_NODE_HEIGHT, HUB_NODE_WIDTH, optimizeMonsterHubOrder, parentSegmentStyle } from "../src/data/monsterHubLayout.ts";
 import { crossesNode, HUB_INFLUENCE_OFFSET, HUB_PARALLEL_OFFSET, makeRoute, routesCross, secondaryPoints, visibleSecondaryPoints } from "../src/data/monsterHubGeometry.ts";
-import { assessRoutes, routeSharedTrunks, routeSingleApproaches } from "../src/data/monsterHubRoutes.ts";
+import { assessRoutes, createRouteAssessor, crossingScore, lessThan, routeSharedTrunks, routeSingleApproaches } from "../src/data/monsterHubRoutes.ts";
+import { layoutScore, refineMonsterHubGeometry } from "../src/data/monsterHubRefinement.ts";
 
 const graph = (ids, relations) => ({
 	nodes: ids.map((id) => ({ data: { id } })),
@@ -163,6 +164,82 @@ test("uma influência em conflito não inverte gerações nem agrava cruzamentos
 	assert.equal(final.ancestry, 0);
 });
 
+test("menos cruzamentos de influência justifica deixar um cartão fora da altura inicial", () => {
+	const ids = ["p", "q", "r", "a", "b", "c", "d", "e", "f", "g", "h"];
+	const edges = graph(ids, [
+		["p", "a"], ["p", "b"], ["r", "d"], ["a", "e"], ["b", "f"], ["d", "h"],
+		["p", "c", "influencia"], ["p", "h", "influencia"], ["q", "g", "influencia"], ["p", "d", "influencia"],
+	]).edges.map(({ data }) => data);
+	const start = {
+		positions: new Map(["pqr", "abcd", "efgh"].flatMap((column, x) =>
+			[...column].map((id, y) => [id, point(x * 386, y * 180)]))),
+		bends: new Map(),
+	};
+	const before = assessRoutes(start, edges);
+	const { geometry, improvements } = refineMonsterHubGeometry(start, edges, 180);
+	const after = assessRoutes(geometry, edges);
+	assert.ok(before.valid && after.valid && improvements > 0);
+	assert.deepEqual(before.counts, { ancestry: 0, influence: 3, mixed: 0, parallel: 0 });
+	assert.deepEqual(after.counts, { ancestry: 0, influence: 0, mixed: 0, parallel: 0 });
+	assert.ok(Math.max(...[...geometry.positions.values()].map(({ y }) => y)) > 540);
+	assert.ok(after.length > before.length);
+	assert.equal(geometry.positions.get("g").x, start.positions.get("g").x);
+});
+
+test("uma lacuna familiar perde o desempate, mas não veta uma alternativa com menos cruzamentos", () => {
+	const ancestry = graph([], [["r", "a"], ["r", "b"], ["q", "d"]]).edges.map(({ data }) => data);
+	const edges = [...ancestry, ...graph([], [["q", "c", "influencia"]]).edges.map(({ data }) => data)];
+	const start = {
+		positions: new Map([
+			["r", point(0, 270)], ["q", point(386, 270)], ["d", point(1158, 270)],
+			["a", point(772, 0)], ["b", point(772, 540)], ["c", point(772, 720)],
+		]),
+		bends: new Map([
+			["r-a", [point(271, 0), point(501, 0)]],
+			["r-b", [point(271, 540), point(501, 540)]],
+			["q-d", [point(657, 270), point(887, 270)]],
+		]),
+	};
+	const alternative = { ...start, positions: new Map(start.positions).set("c", point(772, 162)) };
+	const before = assessRoutes(start, edges);
+	const after = assessRoutes(alternative, edges);
+	assert.ok(before.valid && after.valid);
+	assert.equal(before.counts.ancestry, after.counts.ancestry);
+	assert.equal(before.counts.mixed, 1);
+	assert.equal(after.counts.mixed, 0);
+	const beforeScore = layoutScore(start, before, ancestry, start);
+	const afterScore = layoutScore(alternative, after, ancestry, start);
+	assert.equal(beforeScore[3], 0);
+	assert.equal(afterScore[3], 1);
+	assert.ok(lessThan(afterScore, beforeScore));
+	assert.ok(lessThan(beforeScore.slice(3), afterScore.slice(3)));
+	// Also run the real search: other valid moves may avoid splitting the family.
+	const optimized = refineMonsterHubGeometry(start, edges, 180).geometry;
+	assert.equal(assessRoutes(optimized, edges).counts.mixed, 0);
+});
+
+test("em empate no total de influências, cruzamentos com paralelos decidem antes da composição", () => {
+	const withParallel = { ancestry: 0, influence: 0, mixed: 2, parallel: 1 };
+	const withoutParallel = { ancestry: 0, influence: 2, mixed: 0, parallel: 0 };
+	assert.ok(lessThan(crossingScore(withoutParallel), crossingScore(withParallel)));
+	assert.ok(lessThan(crossingScore(withParallel), crossingScore({ ...withoutParallel, ancestry: 1 })));
+});
+
+test("o cache de rotas não dispensa verificar caixas novas no caminho do parentesco", () => {
+	const edges = graph([], [["a", "b"], ["d", "e", "influencia"]]).edges.map(({ data }) => data);
+	const positions = new Map([
+		["a", point(0, 0)], ["b", point(800, 0)], ["caixa", point(400, 180)],
+		["d", point(0, -180)], ["e", point(800, 180)],
+	]);
+	const start = { positions, bends: new Map() };
+	const alternative = { ...start, positions: new Map(positions).set("caixa", point(400, 0)) };
+	const check = createRouteAssessor(edges);
+	assert.deepEqual(check(start), assessRoutes(start, edges));
+	const blocked = check(alternative);
+	assert.equal(blocked.valid, false);
+	assert.deepEqual(blocked, assessRoutes(alternative, edges));
+});
+
 test("a geometria distingue cruzamentos, tangências, corredores e caixas", () => {
 	const main = route([-160, 0], [0, 0], [160, 0]);
 	assert.ok(routesCross(main, route([0, -100], [0, 100])));
@@ -261,7 +338,7 @@ test("um ramo só de influência pode avançar inteiro sem alterar as colunas do
 });
 
 const evaluation = (score, valid = true) => ({
-	valid, score: [score, 0, 0, 0], counts: { ancestry: score, influence: 0, mixed: 0 },
+	valid, score: [score, 0, 0], counts: { ancestry: score, influence: 0, mixed: 0, parallel: 0 },
 });
 
 test("a busca rejeita candidatos inválidos e termina por estagnação", () => {

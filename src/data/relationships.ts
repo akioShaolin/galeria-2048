@@ -366,6 +366,15 @@ export const relationships: ContentRelationship[] = [
 		description: "Não aceitei que o Solar View bloqueasse os campos de IP, então investiquei mais",
 	},
 	{
+		id: "optimus-sun__phase",
+		source: "optimus-sun",
+		target: "phase",
+		kind: "influencia",
+		subtype: "inspiracao",
+		label: "PRIMEIRO CONTATO COM TKINTER",
+		description: "O Optimus Sun foi o primeiro contato do autor com Tkinter. A experiência de criar uma interface para explorar cálculos em Python inspirou o Phasor Calculator.",
+	},
+	{
 		id: "6ear__vital-registro",
 		source: "6ear",
 		target: "vital-registro",

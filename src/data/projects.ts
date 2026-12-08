@@ -43,6 +43,35 @@ export type Project = {
 
 export const projects: Project[] = ([
 	{
+		id: "phase",
+		type: "PROJETO",
+		number: "029",
+		title: "PHASOR CALCULATOR",
+		description: "Dois inversores iguais em fases diferentes: quanto passa pelo neutro? A pergunta virou uma calculadora em Python para somar correntes e visualizar seus fasores.",
+		image: "/images/phase/phasor-calculator-3.webp",
+		imageFit: "contain",
+		path: "/projetos/phase/",
+		repository: "https://github.com/akioShaolin/phase",
+		categories: [
+			{ label: "PROGRAMAÇÃO", tone: "programacao" },
+			{ label: "ELETRÔNICA", tone: "eletronica" },
+			{ label: "EXPERIMENTAÇÃO", tone: "experimentacao" },
+			{ label: "MATEMÁTICA APLICADA", tone: "matematica-aplicada" },
+		],
+		keywords: ["Phasor Calc", "PhasorCalcApp", "Python", "Tkinter", "Matplotlib", "fasores", "corrente de neutro", "fator de potência", "sistema trifásico"],
+		page: {
+			code: "CORRENTES TRIFÁSICAS",
+			subtitle: "Se eu ligar dois inversores iguais em fases diferentes e compartilhar o neutro entre eles, qual é a corrente no neutro?",
+			status: [
+				{ label: "VERSÃO PUBLICADA", value: "3.0.0", tone: "programacao" },
+				{ label: "PLATAFORMA", value: "PYTHON 3.13 / DESKTOP" },
+				{ label: "LICENÇA", value: "MIT" },
+			],
+			timeline: [],
+			specifications: [],
+		},
+	},
+	{
 		id: "serial-saver",
 		type: "PROJETO",
 		number: "028",

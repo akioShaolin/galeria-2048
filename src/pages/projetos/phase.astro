@@ -1,0 +1,271 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import SiteHeader from "../../components/SiteHeader.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
+import StatusGrid from "../../components/StatusGrid.astro";
+import Tag from "../../components/Tag.astro";
+import EditorialImage from "../../components/EditorialImage.astro";
+import ImageLightbox from "../../components/ImageLightbox.astro";
+import LineageGraph from "../../components/LineageGraph.astro";
+import { getProject } from "../../data/projects";
+
+const project = getProject("phase");
+if (!project?.page || !project.repository) throw new Error("Dados do Phasor Calculator não encontrados.");
+const { page, repository } = project;
+const version = page.status.find(({ label }) => label === "VERSÃO PUBLICADA")?.value;
+if (!version) throw new Error("Versão do Phasor Calculator não encontrada.");
+const releaseTag = `v${version}`;
+const release = `${repository}/releases/tag/${releaseTag}`;
+const repoFile = (file: string) => `${repository}/blob/${releaseTag}/${file}`;
+const assets = "/images/phase";
+const examples = [
+	{ name: "Dois inversores iguais", detail: "A–N e B–N · 1 kW de geração por fase", phases: "7,87 / 7,87 / 0", neutral: "7,87" },
+	{ name: "Três inversores iguais", detail: "A–N, B–N e C–N · 1 kW de geração por fase", phases: "7,87 / 7,87 / 7,87", neutral: "0" },
+	{ name: "Potências diferentes", detail: "A–N gera 1 kW; B–N gera 0,5 kW", phases: "7,87 / 3,94 / 0", neutral: "6,82" },
+	{ name: "Fatores de potência diferentes", detail: "A–N e B–N geram 1 kW cada; B–N também absorve 750 var (|FP| = 0,8)", phases: "7,87 / 9,84 / 0", neutral: "13,32" },
+];
+const resources = [
+	{ label: "REPOSITÓRIO", href: repository },
+	{ label: `RELEASE ${releaseTag} / WINDOWS x64`, href: release },
+	{ label: "README", href: repoFile("README.md") },
+	{ label: "GUIA DE USO", href: repoFile("docs/user-guide.md") },
+	{ label: "MODELO MATEMÁTICO", href: repoFile("docs/mathematical-model.md") },
+	{ label: "HISTÓRICO DAS VERSÕES", href: repoFile("CHANGELOG.md") },
+	{ label: "TESTES DE CÁLCULO", href: repoFile("tests/test_calculations.py") },
+	{ label: "LICENÇA MIT", href: repoFile("LICENSE") },
+];
+---
+
+<BaseLayout title={`${project.title} — Galeria -2048`} description={project.description} image={project.image} keywords={project.keywords} type="article">
+	<SiteHeader accent="var(--programacao)" />
+	<main>
+		<div class="container phase-page">
+			<header class="hero">
+				<div>
+					<p class="signal">{project.type} / {project.number} / {page.code}</p>
+					<h1>{project.title}</h1>
+					<p class="subtitle"><q>{page.subtitle}</q></p>
+					<div class="tags">{project.categories.map(({ label, tone }) => <Tag {label} {tone} />)}</div>
+					<div class="status"><StatusGrid items={page.status} /></div>
+				</div>
+				<div class="media hero-media">
+					<EditorialImage
+						src={project.image}
+						alt="Interface do Phasor Calculator com tabela de equipamentos, correntes das fases e do neutro e diagrama polar."
+						caption={`Tela da versão ${version}, usada na documentação do projeto. O gráfico mostra as correntes resultantes e as direções das tensões de referência.`}
+						fit="contain"
+						eager
+					/>
+				</div>
+			</header>
+
+			<section class="chapter" aria-labelledby="neutro">
+				<p class="signal">01 / A CORRENTE NO NEUTRO</p>
+				<div class="prose">
+					<h2 id="neutro">Eu achei que era a corrente vezes √3.</h2>
+					<p>A pergunta veio de um colega, na época em que eu trabalhava com energia solar. De primeira, achei que bastava multiplicar a corrente de uma fase por √3. Mas, para dois inversores iguais ligados entre fase e neutro, operando no mesmo sentido e com o mesmo ângulo de corrente em relação à própria tensão, a resposta teórica era outra: pelo neutro passa uma corrente de mesmo módulo que a de cada fase.</p>
+					<p>O detalhe que eu tinha deixado de lado era o ângulo. Num sistema trifásico equilibrado, as tensões de A, B e C estão a 0°, −120° e +120°. Nesse caso, as duas correntes também ficam separadas por 120°. Ao somar duas setas de mesmo comprimento com esse ângulo, a seta resultante tem o mesmo comprimento que as duas originais. O neutro fecha a soma com uma seta no sentido oposto. Se a terceira fase tiver uma corrente igual nas mesmas condições, as três setas se cancelam e a corrente fundamental no neutro fica em zero.</p>
+					<div class="equation">
+						<span>NO PONTO COMUM DOS QUATRO CONDUTORES</span>
+						<strong><var>I<sub>N</sub></var> = −(<var>I<sub>A</sub></var> + <var>I<sub>B</sub></var> + <var>I<sub>C</sub></var>)</strong>
+						<p>A soma é de fasores: cada corrente entra com módulo e ângulo, não só com o valor em ampères.</p>
+					</div>
+				</div>
+			</section>
+
+			<section class="chapter" aria-labelledby="vetores">
+				<p class="signal">02 / DA CONTA AO DESENHO</p>
+				<div class="prose">
+					<h2 id="vetores">Resolvi desenhar as correntes.</h2>
+					<p>A resposta resolveu a pergunta do meu colega, mas abriu outras. E se um inversor gerasse mais do que o outro? Se eu precisasse distribuir cargas entre as fases, o que mudaria no neutro? E se as correntes não tivessem o mesmo ângulo em relação à tensão?</p>
+					<p>Meu primeiro contato com Tkinter foi no <a href="/projetos/optimus-sun/">Optimus Sun</a>. Foi essa experiência de dar uma interface aos cálculos em Python que me inspirou a fazer o Phasor Calculator. Em vez de olhar só para uma lista de valores, eu queria enxergar de que lado cada corrente puxava a soma. O seno e o cosseno que eu conhecia da trigonometria passaram a ter uma função bem concreta: separar cada seta em duas componentes que o Python podia somar.</p>
+					<div class="media">
+						<EditorialImage
+							src={`${assets}/pedido-chatgpt.webp`}
+							alt="Conversa de agosto de 2025 em que pedi ao ChatGPT um script em Python que desenhasse os fasores das correntes."
+							caption="8 de agosto de 2025 — nesse pedido ao ChatGPT, a ideia já era ver as correntes das fases e do neutro no mesmo diagrama."
+							fit="contain"
+						/>
+					</div>
+				</div>
+			</section>
+
+			<section class="chapter" aria-labelledby="primeira-versao">
+				<p class="signal">03 / DE ONDE VÊM AS CORRENTES?</p>
+				<div class="prose">
+					<h2 id="primeira-versao">Em vez de digitar ampères, cadastrar o que estava ligado.</h2>
+					<p>Informar uma corrente e seu ângulo servia para experimentar com as setas. Mas, se eu quisesse comparar cargas, fazia mais sentido informar a potência de cada uma e em quais condutores ela estava ligada. Pedi ao Manus que partisse do script e acrescentasse esse cadastro.</p>
+					<div class="media">
+						<EditorialImage
+							src={`${assets}/pedido-manus.webp`}
+							alt="Conversa com o Manus em que pedi que o script recebesse a potência e a ligação de cada carga."
+							caption="O pedido ao Manus já falava em cadastrar várias cargas: potência de um lado, ligação entre fases ou com o neutro do outro."
+							fit="contain"
+						/>
+					</div>
+					<p>A versão 1.0 do <strong>Phasor Calc</strong> calculava correntes de fase e de neutro a partir da potência, assumindo fator de potência unitário. Para uma ligação fase–neutro, usava a tensão fase–neutro; para um equipamento entre fases, usava a tensão entre elas. O diagrama era cartesiano: as setas apareciam sobre os eixos horizontal e vertical.</p>
+				</div>
+			</section>
+
+			<section class="chapter" aria-labelledby="iteracoes">
+				<p class="signal">04 / PROMPTS E TESTES</p>
+				<div class="prose">
+					<h2 id="iteracoes">As setas começaram a mudar de direção.</h2>
+					<p>Na v2.0, o <strong>PhasorCalcApp</strong> ganhou fator de potência, a escolha entre indutivo e capacitivo e uma interface com dicas nos campos. Passei a alternar entre as conversas com o ChatGPT e o Manus, os prompts e os testes. Em algumas rodadas, meu trabalho era pedir a mudança, rodar o programa e comparar o que aparecia com o que eu esperava. Quando o resultado ficava estranho, voltava ao código e à conta.</p>
+					<p>Uma coisa curiosa hoje é rever como aquela versão mostrava geração. Na captura, a potência negativa identificava o inversor, mas o sinal também ia parar na coluna de corrente. O módulo do fasor não fica negativo: o que muda é a direção da corrente. Outro problema apareceu antes mesmo de chegar ao cálculo: as dicas de alguns campos não abriam, porque eu tinha passado o retorno de <code>.grid()</code>, que é <code>None</code>, no lugar dos próprios botões de seleção.</p>
+					<div class="media">
+						<EditorialImage
+							src={`${assets}/phasor-calc-2.webp`}
+							alt="Tela da v2.0 com entradas de potência e fator de potência, lista de cargas e um diagrama cartesiano das correntes."
+							caption="PhasorCalcApp v2.0 — o diagrama cartesiano de um exemplo com consumo e geração. Na tabela, a corrente do inversor ainda aparecia com sinal negativo."
+							fit="contain"
+						/>
+					</div>
+				</div>
+			</section>
+
+			<section class="chapter" aria-labelledby="revisao">
+				<p class="signal">05 / DEZEMBRO DE 2026</p>
+				<div class="prose">
+					<h2 id="revisao">A janela mudou. A conta saiu de dentro dela.</h2>
+					<p>Quando retomei o projeto, quis separar duas coisas que tinham crescido juntas: de um lado, a interface em Tkinter; do outro, a conta das correntes. Na versão {version}, o <a href={repoFile("src/phasor_calculator/calculations.py")} target="_blank" rel="noopener noreferrer">motor de cálculo</a> ficou independente da janela. Assim dá para reproduzir uma situação num teste sem ter de abrir o aplicativo e preencher os campos de novo.</p>
+					<p>Também passei a tratar potência ativa (P) e reativa (Q) com sinais independentes. Por exemplo, um equipamento pode fornecer potência ativa e absorver reativa ao mesmo tempo. Posso informar P e Q diretamente ou usar P, o módulo do fator de potência e o sentido da reativa. A ligação passou a ser escolhida numa lista: fase–neutro, fase–fase ou trifásica equilibrada. A tela mostra tanto a contribuição de cada equipamento quanto a corrente resultante em cada condutor do barramento.</p>
+					<p>Um dos testes da revisão mostra por que separar potência e corrente importa: com 1 kW de consumo entre A e neutro e 1 kW de geração entre B e neutro, numa rede de 220 V entre fases e sem reativo, a potência ativa líquida é zero. Mesmo assim, A e B têm 7,87 A cada e o neutro tem 13,64 A. Nesse caso, os fasores de corrente ficam separados por 60°, não pelos 120° do caso que abriu o projeto.</p>
+					<p>Neste outro exemplo, simulei um levantamento de cargas de uma residência. Pela barra de ferramentas do aplicativo, dá para exportar só o diagrama como imagem, sem precisar capturar a janela inteira.</p>
+					<div class="media">
+						<EditorialImage
+							src={`${assets}/simulacao-residencial.webp`}
+							alt="Tela do Phasor Calculator com uma lista de equipamentos domésticos e um inversor, correntes por condutor e diagrama polar."
+							caption="Levantamento fictício de cargas de uma residência no Phasor Calculator."
+							fit="contain"
+						/>
+						<EditorialImage
+							src={`${assets}/diagrama-polar.webp`}
+							alt="Diagrama polar exportado pelo programa, com as correntes das fases A e B, a corrente no neutro e três referências de tensão."
+							caption="O mesmo diagrama polar da simulação residencial, exportado como imagem. As referências de tensão estão normalizadas: mostram direção, não valores em ampères."
+							fit="contain"
+						/>
+					</div>
+				</div>
+			</section>
+
+			<section class="chapter" aria-labelledby="exemplos">
+				<p class="signal">06 / DE VOLTA À PERGUNTA</p>
+				<div class="prose">
+					<h2 id="exemplos">O que muda quando acrescento mais um equipamento?</h2>
+					<p>Voltei à pergunta inicial com quatro cenários. A tensão entre fases é a mesma em todos, 220 V. Salvo quando indico absorção de reativo, os equipamentos operam com fator de potência unitário. Ao mudar só a potência ativa ou só o fator de potência, fica mais fácil ver por que o neutro não acompanha apenas a soma dos valores informados.</p>
+					<table class="examples">
+						<caption>Resultados do motor da versão {version} · correntes eficazes da componente fundamental</caption>
+						<thead><tr><th scope="col">Cenário simulado</th><th scope="col">A / B / C (A)</th><th scope="col">Neutro (A)</th></tr></thead>
+						<tbody>
+							{examples.map(({ name, detail, phases, neutral }) => (
+								<tr><th scope="row">{name}<span>{detail}</span></th><td>{phases}</td><td>{neutral}</td></tr>
+							))}
+						</tbody>
+					</table>
+					<p>Nos dois primeiros casos eu consigo prever o resultado olhando para a geometria das setas. No último, absorver reativo muda o comprimento e o ângulo da corrente em B, mesmo sem mudar o 1 kW que o inversor fornece. O mesmo cálculo aparece no aplicativo em coordenadas polares ou cartesianas.</p>
+					<p>O programa olha só para a componente fundamental em regime senoidal, com tensões de alimentação equilibradas e um barramento ideal. Ele não calcula as harmônicas que uma carga não linear pode fazer circular no neutro, nem transitórios, quedas de tensão nos cabos ou dimensionamento de condutores e proteções. É a ferramenta que eu queria para comparar cenários e entender o que cada ligação faz com as setas.</p>
+				</div>
+			</section>
+
+			<section class="chapter" aria-labelledby="arquivos">
+				<p class="signal">07 / CÓDIGO E DOCUMENTAÇÃO</p>
+				<div class="prose">
+					<h2 id="arquivos">Código aberto e executável para Windows.</h2>
+					<p>O Phasor Calculator é um projeto de akioShaolin, distribuído sob licença MIT. A release inclui um executável Windows x64 e seu arquivo de verificação SHA-256. O código, o modelo matemático e os testes ficam no GitHub.</p>
+					<ul class="resources">
+						{resources.map(({ label, href }) => <li><a href={href} target="_blank" rel="noopener noreferrer">{label} ↗</a></li>)}
+					</ul>
+				</div>
+			</section>
+		</div>
+		<LineageGraph currentId={project.id} />
+	</main>
+	<SiteFooter rightText={`${project.type} / ${project.number}`} />
+	<ImageLightbox />
+</BaseLayout>
+
+<style>
+	.hero {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: clamp(28px, 4vw, 60px);
+		align-items: center;
+		padding: 84px 0 72px;
+	}
+	.signal {
+		margin: 0;
+		color: var(--programacao);
+		font: .875rem/1.5 monospace;
+		letter-spacing: .06em;
+	}
+	h1, h2 {
+		color: var(--text);
+		font-family: Arial, Helvetica, sans-serif;
+		letter-spacing: -.05em;
+		line-height: .99;
+	}
+	h1 {
+		margin: 16px 0 20px;
+		font-size: clamp(2.5rem, 5.7vw, 5.25rem);
+		overflow-wrap: anywhere;
+	}
+	.subtitle { margin: 0; color: var(--muted); font: clamp(1.2rem, 2vw, 1.55rem)/1.55 Georgia, serif; }
+	.tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+	.status { margin-top: 28px; }
+	.media :global(.editorial-image__trigger img) { height: auto; }
+	.hero-media :global(.editorial-image) { margin: 0; }
+	.chapter {
+		display: grid;
+		grid-template-columns: minmax(128px, 1fr) minmax(0, 3fr);
+		gap: clamp(20px, 5vw, 72px);
+		padding: clamp(54px, 7vw, 96px) 0;
+		border-top: 1px solid var(--line);
+	}
+	h2 { margin: 0 0 26px; font-size: clamp(2rem, 5.1vw, 4rem); }
+	.prose { max-width: 760px; min-width: 0; color: var(--muted); font: 1.125rem/1.75 Georgia, serif; }
+	.prose p { margin: 0 0 20px; }
+	.prose p:last-child { margin-bottom: 0; }
+	.prose strong { color: var(--text); }
+	.prose a { color: var(--programacao); text-underline-offset: .2em; }
+	.equation {
+		margin: 32px 0 0;
+		padding: 20px 24px;
+		border: 1px solid var(--line);
+		border-left: 2px solid var(--programacao);
+		background: var(--surface);
+	}
+	.equation span { display: block; color: var(--programacao); font: .875rem/1.5 monospace; }
+	.equation strong { display: block; margin: 12px 0; font: 700 clamp(1.25rem, 3vw, 1.75rem)/1.4 Arial, sans-serif; }
+	.examples {
+		width: 100%;
+		margin: 24px 0;
+		border-collapse: collapse;
+		background: var(--surface);
+		color: var(--text);
+		font: .875rem/1.5 monospace;
+	}
+	.examples caption { padding-bottom: 10px; text-align: left; color: var(--muted); }
+	.examples th, .examples td { padding: 10px 12px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+	.examples td:last-child { color: var(--programacao); }
+	.examples th span { display: block; margin-top: 4px; color: var(--muted); font-weight: normal; }
+	.resources { display: flex; flex-wrap: wrap; gap: 10px; margin: 28px 0 0; padding: 0; list-style: none; }
+	.resources a {
+		display: block;
+		padding: 10px 14px;
+		border: 1px solid var(--line);
+		font: 700 .875rem/1.45 monospace;
+		text-decoration: none;
+	}
+	.resources a:hover { border-color: var(--programacao); }
+	.prose a:focus-visible { outline: 2px solid var(--programacao); outline-offset: 3px; }
+
+	@media (max-width: 800px) {
+		.hero, .chapter { grid-template-columns: 1fr; }
+		.hero { padding: 52px 0; }
+		.chapter { gap: 16px; }
+	}
+	@media (max-width: 440px) {
+		.examples th, .examples td { padding: 8px; }
+	}
+</style>
