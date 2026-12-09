@@ -43,6 +43,19 @@ export type Project = {
 
 export const projects: Project[] = ([
 	{
+		id: "solisio", type: "PROJETO", number: "030", title: "SOLÍSIO",
+		description: "Eu tinha o nome da cidade, mas precisava procurar suas coordenadas. Uma consulta de irradiação no Excel acabou virando um aplicativo de sol e vento para navegador e Android.",
+		image: "/images/solisio/solisio.svg", imageFit: "contain",
+		path: "/projetos/solisio/", repository: "https://github.com/akioShaolin/solisio/",
+		categories: [{ label: "PROGRAMAÇÃO", tone: "programacao" }, { label: "MATEMÁTICA APLICADA", tone: "matematica-aplicada" }],
+		keywords: ["Solisio", "Pesquisa Índice", "energia solar", "eólico", "Excel", "SunData", "irradiação", "município", "atlas", "Android"],
+		page: {
+			code: "SOLÍSIO", subtitle: "Potencial solar e eólico por município",
+			status: [{ label: "PLANILHA REV00", value: "ABRIL DE 2022" }, { label: "PRÉ-LANÇAMENTO", value: "v0.1.0-alpha.3", tone: "programacao" }, { label: "PLATAFORMAS", value: "WEB / ANDROID" }],
+			timeline: [], specifications: [],
+		},
+	},
+	{
 		id: "phase",
 		type: "PROJETO",
 		number: "029",

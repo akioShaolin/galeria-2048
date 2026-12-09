@@ -1,0 +1,125 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import SiteHeader from "../../components/SiteHeader.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
+import StatusGrid from "../../components/StatusGrid.astro";
+import Tag from "../../components/Tag.astro";
+import EditorialImage from "../../components/EditorialImage.astro";
+import ImageLightbox from "../../components/ImageLightbox.astro";
+import LineageGraph from "../../components/LineageGraph.astro";
+import { getProject } from "../../data/projects";
+
+const project = getProject("solisio");
+if (!project?.page || !project.repository) throw new Error("Cadastro do Solísio incompleto.");
+const { page, repository } = project;
+const app = "https://akioshaolin.github.io/solisio/solisio.html";
+const tag = page.status.find(item => item.label === "PRÉ-LANÇAMENTO")!.value;
+const release = new URL("releases/tag/" + tag, repository).href;
+const assets = "/images/solisio/";
+---
+<BaseLayout title="Solísio — Galeria -2048" description={project.description} image={project.image} keywords={project.keywords} type="article">
+	<SiteHeader accent="var(--programacao)" />
+	<main class="container">
+		<header class="hero">
+			<div>
+				<p class="signal">{project.type} / {project.number}</p>
+				<h1>{project.title}</h1>
+				<p class="subtitle">{page.subtitle}</p>
+				<div class="tags">{project.categories.map(({ label, tone }) => <Tag {label} {tone} />)}</div>
+				<StatusGrid items={page.status} />
+			</div>
+			<img class="logo" src={project.image} width="340" height="340" alt="Símbolo do Solísio: sol alaranjado atrás de duas curvas de vento." />
+		</header>
+		<section>
+			<p class="signal">01 / PESQUISA ÍNDICE</p>
+			<h2>Eu já sabia o nome da cidade.</h2>
+			<p>Quando eu trabalhava com energia solar, volta e meia precisava consultar a irradiação de uma cidade para analisar a geração ao longo do ano. Eu abria o Google, procurava a cidade, copiava a latitude e a longitude e levava as duas para o <a href="https://cresesb.cepel.br/index.php?section=sundata">SunData, do CRESESB</a>. Só então chegava aos valores de janeiro a dezembro.</p>
+			<p>O que me incomodava era refazer o caminho toda vez. O IBGE já tinha as coordenadas das sedes municipais, e cada ponto do atlas solar também tinha latitude e longitude. Se eu descobrisse qual ponto ficava mais perto da sede, podia ir do nome da cidade direto à tabela. Foi assim que fiz a planilha <strong>Pesquisa Índice</strong>.</p>
+			<p>Na REV00, de abril de 2022, eu partia de uma lista bem simples: código, UF e nome do município. Quando eu escolhia a cidade no formulário, a planilha usava aquele código para buscar as coordenadas da sede na base do IBGE.</p>
+			<EditorialImage src={assets + "csv-das-cidades.webp"} alt="CSV dos municípios de Rondônia. A primeira linha de dados traz o código 110001, a UF RO e o nome Alta Floresta d’Oeste, separados por ponto e vírgula." caption="O ponto de partida da consulta. Nesse CSV aparecem os nomes que eu podia escolher; a ligação com as coordenadas era feita pelo código do município." fit="contain" variant="portrait" />
+			<p>Com a sede localizada, faltava descobrir qual ponto do atlas usar. Em outra aba, deixei calculados os senos e cossenos da latitude e da longitude de cada ponto. Com esses valores, o Excel comparava as distâncias angulares até a sede e buscava os doze índices do ponto mais próximo. Foi um sacrifício deixar aquela conta toda montada, mas na consulta seguinte bastava escolher a cidade.</p>
+			<EditorialImage src={assets + "tabela-distancias.webp"} alt="Planilha com os pontos do atlas identificados de 1 a 34. As quatro primeiras colunas mostram os cossenos e senos da latitude e da longitude; a quinta mostra a distância em radianos." caption="Cada linha representa um ponto do atlas. As quatro primeiras colunas ficavam prontas; o que eu procurava, a cada consulta, era o menor valor na coluna de distância." fit="contain" variant="portrait" />
+			<EditorialImage src={assets + "consulta-canta.webp"} alt="Formulário com RR e Cantá selecionados, campos de coordenadas e doze índices mensais." caption="Na REV00, era por este formulário em VBA que eu fazia a consulta. Aqui, escolhi Cantá (RR) e recebi os doze valores de irradiação global horizontal do INPE/LABREN." fit="contain" variant="detail" />
+			<p>Na REV01, eu já podia ver a variação ao longo do ano num gráfico da planilha. Mudou também a grandeza consultada: essa revisão usava a irradiação direta normal (DNI), diferente tanto da global horizontal da REV00 quanto da irradiação no plano inclinado que consulto hoje.</p>
+			<EditorialImage src={assets + "rev01-formulario.webp"} alt="Formulário Consulta de Índices da REV01 com campos de latitude e longitude, Tabapuã (SP) selecionada e doze índices de janeiro a dezembro." caption="Formulário em VBA da REV01. A consulta continuava disponível por coordenadas ou por município; os valores de irradiação direta normal apareciam lado a lado." fit="contain" variant="detail" />
+		</section>
+		<section>
+			<p class="signal">02 / DO FORMULÁRIO AO APLICATIVO</p>
+			<h2>A janela ficou pronta antes da consulta.</h2>
+			<p>Tentei levar a Pesquisa Índice para o Visual Studio. Em C#, com Windows Forms e .NET 6, desenhei onde entrariam as coordenadas, a cidade e os resultados. Os rótulos provisórios ainda estão lá. Parei no desenho: naquela época, para fazer a consulta de verdade, eu ainda precisava abrir o Excel.</p>
+			<EditorialImage src={assets + "formulario-winforms.webp"} alt="Janela Pesquisa Índice com controles ainda chamados groupBox1, label1 e label2 e uma lista vazia." caption="O desenho da versão Windows. Os campos já tinham lugar na tela, mas ainda não havia lógica de consulta." fit="contain" />
+			<p>Em dezembro de 2026, fui procurar a planilha para contar essa história aqui na Galeria. Acabei pedindo ajuda ao ChatGPT Work e ao Codex para retomá-la. Queria abrir um HTML direto no navegador e ter a mesma consulta no Android. Já que ia voltar às coordenadas e aos atlas, resolvi incluir também o vento.</p>
+		</section>
+		<section>
+			<p class="signal">03 / SOL E VENTO</p>
+			<h2>Uma cidade, duas escalas de tempo.</h2>
+			<p>No Solísio, escolher um município significa partir da <strong>sede municipal</strong>. Para consultar um terreno específico, informo suas coordenadas em graus decimais ou em graus, minutos e segundos. O aplicativo procura o ponto mais próximo em até 15 km. Se houver mais de um, posso trocar em <strong>Outros pontos até 15 km</strong>; se não houver nenhum, ele não mostra um índice para aquele local.</p>
+			<p>No solar, comparo as médias diárias de cada mês no plano horizontal ou no plano com inclinação igual à latitude. Em Caldas Novas (GO), por exemplo, a média diária anual no plano horizontal é de 5,291 kWh/m²/dia na base incorporada. Para levar os resultados ao Excel, uso <strong>Copiar tabela</strong>: o período vai numa coluna, o valor na outra.</p>
+			<EditorialImage src={assets + "solar-caldas-novas.webp"} alt="Consulta solar de Caldas Novas no Android com gráfico mensal e tabela abaixo." caption="Caldas Novas (GO) no Android. As doze médias mensais e a média diária anual vêm do Atlas Brasileiro de Energia Solar, INPE/LABREN." fit="contain" variant="portrait" />
+			<p>Já o gráfico de Jaguaré (ES) tem uma única barra: 5,767 m/s. Não faltaram onze meses. A grade do CEPEL traz uma média <strong>anual</strong> da velocidade do vento a 100 m, além dos parâmetros de escala (C) e forma (k) da distribuição de Weibull. Para a densidade de potência, consulto o <a href="https://novoatlas.cepel.br/index.php/mapas-tematicos/">mapa temático do CEPEL</a>: o CSV nacional não traz esse valor numérico.</p>
+			<EditorialImage src={assets + "vento-jaguare.webp"} alt="Consulta de Jaguaré no navegador, com uma barra anual e velocidade do vento de 5,767 m/s." caption="Jaguaré (ES) na versão web. Fonte: Atlas Eólico Brasileiro, CEPEL, simulações de 2013 a 100 m." fit="contain" />
+		</section>
+		<section id="demonstracao">
+			<p class="signal">04 / EXPERIMENTE</p>
+			<h2>Que ponto fica perto de você?</h2>
+			<p>As bases já vêm no HTML e no aplicativo Android, que funcionam offline depois do download. Para abrir a demonstração aqui pela primeira vez, é preciso conexão. No solar, o Solísio também tenta ler uma série compatível do SunData. Quando a leitura não está disponível, o resultado incorporado continua na tela, com a fonte indicada junto aos valores.</p>
+			<div class="actions">
+				<button id="load-solisio" hidden aria-controls="solisio-frame" aria-expanded="false">Carregar o Solísio nesta página</button>
+				<a href={app} target="_blank" rel="noopener noreferrer">Abrir o Solísio em nova aba ↗</a>
+			</div>
+			<iframe hidden id="solisio-frame" data-src={app} title="Solísio — consulta solar e eólica por município ou coordenadas" allow="clipboard-write" tabindex="0"></iframe>
+			<p><a href={release}>Baixar o APK para Android ou o HTML autônomo ({tag}, pré-lançamento)</a> · <a href={repository}>Repositório no GitHub</a></p>
+		</section>
+		<section>
+			<p class="signal">05 / DUAS PLANILHAS, DUAS PERGUNTAS</p>
+			<h2>O que tem no local e o que posso ligar?</h2>
+			<p>O <a href="/projetos/optimus-sun/">Optimus Sun</a> também começou no Excel, mas atende a outra parte do trabalho. No Solísio, consulto a irradiação disponível naquele lugar. No Optimus Sun, escolho um módulo e um inversor e verifico, por exemplo, quantos módulos posso ligar em série dentro dos limites de tensão do inversor.</p>
+		</section>
+		<section>
+			<p class="signal">06 / FONTES</p>
+			<h2>De onde vêm os valores?</h2>
+			<ul>
+				<li><a href="https://www.ibge.gov.br/geociencias/organizacao-do-territorio/estrutura-territorial/27385-localidades.html">IBGE — Localidades do Brasil</a>: referência para as sedes municipais.</li>
+				<li><a href="https://labren.ccst.inpe.br/atlas_2017.html">INPE/LABREN — Atlas Brasileiro de Energia Solar</a>: bases da segunda edição (2017) e condições de uso.</li>
+				<li><a href="https://novoatlas.cepel.br/index.php/mapas-tematicos/">CEPEL — Atlas Eólico Brasileiro</a>: grade nacional e mapas temáticos das simulações de 2013.</li>
+				<li><a href="https://cresesb.cepel.br/">CRESESB/CEPEL</a>: <a href="https://cresesb.cepel.br/index.php?section=sundata">SunData</a> e <a href="https://cresesb.cepel.br/index.php?section=atlas_eolico">consulta eólica histórica a 50 m</a>, distinta da base a 100 m do Solísio.</li>
+			</ul>
+			<p>A licença MIT do Solísio cobre o código original e o logotipo. Cada base mantém as condições de uso da sua fonte.</p>
+		</section>
+		<LineageGraph currentId={project.id} />
+	</main>
+	<SiteFooter rightText={`PROJETO / ${project.number}`} />
+	<ImageLightbox />
+</BaseLayout>
+<script>
+	const button = document.querySelector<HTMLButtonElement>("#load-solisio");
+	const frame = document.querySelector<HTMLIFrameElement>("#solisio-frame");
+	if (button && frame && frame.dataset.src) {
+		button.hidden = false;
+		button.addEventListener("click", () => {
+			if (!frame.hasAttribute("src")) frame.src = frame.dataset.src!;
+			frame.hidden = false;
+			button.setAttribute("aria-expanded", "true");
+			button.textContent = "Ir para o Solísio carregado";
+			frame.focus();
+		});
+	}
+</script>
+<style>
+	main { width:min(1180px, calc(100% - 48px)); margin:auto; padding:54px 0 90px; }
+	.hero { display:grid; grid-template-columns:2fr 1fr; align-items:center; gap:32px; padding-bottom:50px; }
+	.logo { width:100%; max-width:340px; height:auto; justify-self:center; }
+	h1,h2 { font-family:Arial,Helvetica,sans-serif; line-height:1.04; }
+	h1 { font-size:clamp(3rem,8vw,7rem); margin:.25em 0; }
+	h2 { font-size:clamp(2rem,4vw,3.8rem); margin:.35em 0 .6em; }
+	.signal { color:var(--programacao); font: bold .875rem/1.5 monospace; }
+	.tags,.actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:24px 0; }
+	section { border-top:1px solid var(--line); padding:clamp(35px,6vw,80px) 0; }
+	section > :not(iframe), .subtitle { max-width:760px; }
+	section p:not(.signal),li,.subtitle { font:1.125rem/1.8 Georgia,serif; }
+	section a { color:var(--programacao); text-decoration:underline; }
+	button { padding:12px 16px; border:1px solid var(--programacao); color:var(--programacao); background:var(--surface); cursor:pointer; font:inherit; }
+	iframe { width:100%; height:clamp(580px,85vh,980px); border:1px solid var(--line); }
+	:focus-visible { outline:2px solid var(--programacao); outline-offset:3px; }
+	@media(max-width:800px){ .hero{grid-template-columns:1fr;} .logo{max-width:215px;} }
+</style>

@@ -24,6 +24,15 @@ export const relationshipLabels: Record<RelationshipKind, string> = {
 // Relações somente devem entrar aqui depois de confirmação factual do autor.
 export const relationships: ContentRelationship[] = [
 	{
+		id: "optimus-sun__solisio",
+		source: "optimus-sun",
+		target: "solisio",
+		kind: "paralelo",
+		subtype: "ferramentas_complementares",
+		label: "FERRAMENTAS COMPLEMENTARES",
+		description: "O Solísio consulta a irradiação do local. O Optimus Sun verifica combinações de módulos e inversores fotovoltaicos.",
+	},
+	{
 		id: "rtc-ds1307__solarview-ubox",
 		source: "rtc-ds1307",
 		target: "solarview-ubox",

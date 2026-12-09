@@ -6,6 +6,7 @@ import StatusGrid from "../../components/StatusGrid.astro";
 import Tag from "../../components/Tag.astro";
 import EditorialImage from "../../components/EditorialImage.astro";
 import ImageLightbox from "../../components/ImageLightbox.astro";
+import LineageGraph from "../../components/LineageGraph.astro";
 import { getProject } from "../../data/projects";
 
 const project = getProject("optimus-sun");
@@ -530,6 +531,7 @@ const page = project.page;
 				</div>
 			</section>
 		</div>
+		<LineageGraph currentId={project.id} />
 	</main>
 
 	<SiteFooter rightText={`${project.type} / ${project.number}`} />
