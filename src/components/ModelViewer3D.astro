@@ -4,6 +4,9 @@ interface Props {
 	alt: string;
 	viewMode?: "pcb" | "object";
 	initialOrbit?: string;
+	title?: string;
+	interactionPrompt?: "auto" | "none";
+	anchors?: readonly { id: string; label: string; position: string; normal: string }[];
 	downloadHref?: string;
 	downloadLabel?: string;
 }
@@ -13,6 +16,9 @@ const {
 	alt,
 	viewMode = "pcb",
 	initialOrbit = viewMode === "object" ? "-25deg 58deg 112%" : "-26deg 58deg 92%",
+	title = viewMode === "pcb" ? "[ MODELO 3D / PLACA SEM COMPONENTES ]" : "[ MODELO 3D / PEÇA ]",
+	interactionPrompt = "auto",
+	anchors = [],
 	downloadHref,
 	downloadLabel = "BAIXAR ARQUIVO",
 } = Astro.props;
@@ -20,7 +26,7 @@ const {
 
 <div class:list={["model-viewer", { "model-viewer--object": viewMode === "object" }]} data-model-viewer-3d>
 	<div class="model-viewer__toolbar">
-		<span>{viewMode === "pcb" ? "[ MODELO 3D / PLACA SEM COMPONENTES ]" : "[ MODELO 3D / PEÇA ]"}</span>
+		<span>{title}</span>
 		{downloadHref && <a href={downloadHref} download>{downloadLabel} ↓</a>}
 	</div>
 
@@ -31,7 +37,7 @@ const {
 			alt={alt}
 			camera-controls
 			touch-action="pan-y"
-			interaction-prompt="auto"
+			interaction-prompt={interactionPrompt}
 			camera-target="auto auto auto"
 			camera-orbit={initialOrbit}
 			field-of-view="28deg"
@@ -46,6 +52,7 @@ const {
 			loading="lazy"
 			reveal="auto"
 		>
+			{anchors.map(({ id, label, position, normal }) => <span class="model-anchor" slot={`hotspot-${id}`} data-position={position} data-normal={normal} data-visibility-attribute="visible" data-avoid-overlap aria-hidden="true">{label}</span>)}
 			<div class="model-viewer__poster" slot="poster">
 				<span>CARREGANDO MODELO 3D…</span>
 			</div>
@@ -88,6 +95,25 @@ const {
 		const error = root.querySelector<HTMLElement>("[data-model-error]");
 
 		if (!viewer) return;
+		const labels = viewer.querySelectorAll("[data-avoid-overlap]") as NodeListOf<HTMLElement>;
+		if (labels.length) {
+			let frame = 0;
+			const layoutLabels = () => {
+				cancelAnimationFrame(frame);
+				frame = requestAnimationFrame(() => {
+					const placed: DOMRect[] = [];
+					for (const label of labels) {
+						const rect = label.getBoundingClientRect();
+						const overlap = placed.some(r => rect.left < r.right && rect.right > r.left && rect.top < r.bottom && rect.bottom > r.top);
+						label.toggleAttribute("data-overlap", overlap);
+						if (!overlap && label.hasAttribute("data-visible")) placed.push(rect);
+					}
+				});
+			};
+			viewer.addEventListener("camera-change", layoutLabels);
+			viewer.addEventListener("load", layoutLabels);
+			new ResizeObserver(layoutLabels).observe(viewer);
+		}
 		const initialCamera = {
 			target: viewer.getAttribute("camera-target"),
 			orbit: viewer.getAttribute("camera-orbit"),
@@ -175,6 +201,8 @@ const {
 	}
 
 	.model-viewer--object { --model-stage-height: clamp(360px, 42vw, 460px); }
+	.model-anchor { display:block; pointer-events:none; user-select:none; background:var(--surface); color:var(--text); padding:1px 4px; font:bold .875rem/1.3 monospace; transform:translate(12px,-10px); }
+	.model-anchor:not([data-visible]), .model-anchor[data-overlap] { opacity:0; }
 
 	.model-viewer__poster {
 		display: grid;

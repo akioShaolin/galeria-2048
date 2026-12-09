@@ -22,6 +22,10 @@ A orientação editorial completa está em:
 docs/AI_EDITORIAL_GUIDE.md
 ```
 
+Para notas contextuais em termos técnicos, reutilize o [glossário centralizado](docs/glossary/README.md) e o componente `GlossaryTerm`. Não crie tooltips isolados nem duplique definições. Cadastros e marcações seguem a direção editorial do autor.
+
+Para notas contextuais em termos técnicos, reutilize o [glossário centralizado](docs/glossary/README.md) e o componente `GlossaryTerm`. Não crie tooltips isolados nem duplique definições. Cadastros e marcações seguem a direção editorial do autor.
+
 Para implementar ou modificar artefatos 3D interativos, leia também `docs/3d-artifacts/README.md`.
 
 Para usar ou modificar gráficos interativos, consulte `docs/interactive-charts/README.md`.

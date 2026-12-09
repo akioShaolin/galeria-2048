@@ -1,0 +1,69 @@
+---
+// Recorte fixo da base horizontal incorporada à v0.1.0-alpha.3.
+// Diagrama polar (não cartesiano): o mesmo controle HTML representa um ponto
+// na tabela e no desenho, inclusive sem JavaScript. Não depende do iframe.
+const rows = [
+	[15437, -17.7005, -48.6490, 5.345, 5.291, 5.635, -35.13540],
+	[15248, -17.8005, -48.6490, 7.368, 5.261, 5.487, -155.33707],
+	[15438, -17.7005, -48.5490, 8.708, 5.304, 5.685, 59.87569],
+	[15249, -17.8005, -48.5490, 10.076, 5.291, 5.622, 131.65977],
+	[15436, -17.7005, -48.7490, 14.365, 5.327, 5.684, -72.30099],
+] as const;
+const fmt = (n: number, digits: number) => n.toLocaleString("pt-BR", {
+	minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false,
+});
+const points = rows.map(([id, lat, lon, km, annual, jan, bearing], i) => {
+	const a = bearing * Math.PI / 180;
+	return { n:i+1, id, lat, lon, km, annual, jan, bearing,
+		x:50 + 2.8*km*Math.sin(a), y:50 - 2.8*km*Math.cos(a) };
+});
+---
+<fieldset id="caldas-pontos">
+	<legend>Cinco pontos ao redor de Caldas Novas</legend>
+	<p>O centro é a sede. Os círculos marcam 5, 10 e 15 km, de dentro para fora. O desenho preserva a distância e a direção a partir da sede, com o norte para cima. Selecione um número no desenho ou na tabela para acompanhar a mesma linha.</p>
+	<div class="mapa">
+		<svg viewBox="0 0 100 100" aria-hidden="true">
+			{[14,28,42].map(r => <circle cx="50" cy="50" r={r} />)}
+			<path d="M50 8V92 M8 50H92" />
+			<text x="50" y="6">N</text>
+			<circle class="sede" cx="50" cy="50" r="1" />
+		</svg>
+		{points.map(p => <label class="pin" for={`caldas-${p.n}`} style={`left:${p.x}%;top:${p.y}%`}>{p.n}</label>)}
+	</div>
+	<div class="rolagem" role="region" aria-label="Tabela dos cinco pontos, com rolagem horizontal" tabindex="0">
+		<table>
+			<caption>Plano horizontal · INPE/LABREN, 2017. Média diária anual e janeiro em kWh/m²/dia. O rumo inicial é medido a partir do norte, positivo no sentido horário.</caption>
+			<thead><tr>{["Ponto", "ID", "Latitude (°)", "Longitude (°)", "Distância (km)", "Anual", "Janeiro", "Rumo (°)"].map(col => <th scope="col">{col}</th>)}</tr></thead>
+			<tbody>{points.map(p => <tr>
+				<th scope="row"><label><input type="radio" id={`caldas-${p.n}`} name="caldas-ponto" checked={p.n===1} aria-label={`Ponto ${p.n}, ID ${p.id}`} /> {p.n}</label></th>
+				{[String(p.id), fmt(p.lat,4), fmt(p.lon,4), fmt(p.km,3), fmt(p.annual,3), fmt(p.jan,3), fmt(p.bearing,5)].map(v =>
+					<td><label for={`caldas-${p.n}`}>{v}</label></td>)}
+			</tr>)}</tbody>
+		</table>
+	</div>
+</fieldset>
+<style>
+	fieldset { min-width:0; max-width:760px; margin:1rem 0; padding:12px; border:1px solid var(--line); }
+	legend { font-weight:bold; }
+	p,caption { color:var(--muted); line-height:1.6; }
+	.mapa { position:relative; width:min(100%,360px); margin:auto; }
+	svg { display:block; width:100%; }
+	circle,path { fill:none; stroke:var(--muted); stroke-width:.4; }
+	path { stroke-dasharray:1 2; }
+	.sede,text { fill:var(--text); } text { text-anchor:middle; font:4px sans-serif; }
+	.pin { position:absolute; transform:translate(-50%,-50%); display:grid; place-items:center; width:25px; height:25px; border-radius:50%; border:1px solid var(--matematica-aplicada); color:var(--text); background:var(--surface); cursor:pointer; font:bold 14px monospace; }
+	fieldset:has(#caldas-1:checked) .pin[for="caldas-1"],
+	fieldset:has(#caldas-2:checked) .pin[for="caldas-2"],
+	fieldset:has(#caldas-3:checked) .pin[for="caldas-3"],
+	fieldset:has(#caldas-4:checked) .pin[for="caldas-4"],
+	fieldset:has(#caldas-5:checked) .pin[for="caldas-5"] {
+		background:var(--matematica-aplicada); color:var(--bg); outline:3px double var(--text);
+	}
+	.rolagem { overflow-x:auto; }
+	table { width:100%; border-collapse:collapse; font: .875rem/1.5 monospace; font-variant-numeric:tabular-nums; }
+	caption { text-align:left; padding:10px 0; font-family:Georgia,serif; font-size:1rem; }
+	th,td { padding:6px; border-bottom:1px solid var(--line); text-align:right; }
+	tbody label { display:block; white-space:nowrap; cursor:pointer; }
+	tr:has(:checked) { background:var(--surface-hover); color:var(--matematica-aplicada); box-shadow:inset 3px 0 var(--matematica-aplicada); }
+	:focus-visible { outline:2px solid var(--matematica-aplicada); outline-offset:-2px; }
+</style>

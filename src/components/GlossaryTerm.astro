@@ -1,0 +1,79 @@
+---
+import { getGlossaryEntry } from "../data/glossary";
+
+interface Props { id: string; label?: string }
+const { id, label } = Astro.props;
+const entry = getGlossaryEntry(id);
+const panelId = `glossario-${entry.id}-${crypto.randomUUID()}`;
+---
+<span class="glossary"><button type="button" class="term" popovertarget={panelId} aria-controls={panelId} aria-describedby={panelId}>{label ?? entry.term}</button><span id={panelId} class="note" role="note" popover="auto">
+	<strong class="heading">{entry.term}{entry.expandedName && <> - <span lang="en">{entry.expandedName}</span></>}</strong>
+	{entry.expandedNamePtBr && <strong class="translation">{entry.expandedNamePtBr}</strong>}
+	<span>{entry.definition}</span>
+</span></span>
+
+<script>
+	// Um único painel ativo por documento. O botão continua nativo sem este módulo.
+	let active: { button: HTMLButtonElement; panel: HTMLElement; pinned: boolean } | undefined;
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const cancel = () => clearTimeout(timer);
+	function close() {
+		cancel();
+		const old = active;
+		active = undefined;
+		if (old?.panel.matches(":popover-open")) old.panel.hidePopover();
+	}
+	function open(button: HTMLButtonElement, panel: HTMLElement, pinned = false) {
+		cancel();
+		if (active?.button === button) { active.pinned ||= pinned; return; }
+		close();
+		active = { button, panel, pinned };
+		panel.showPopover();
+		const r = button.getBoundingClientRect(), box = panel.getBoundingClientRect();
+		const gap = 6, pad = 8, w = document.documentElement.clientWidth, h = document.documentElement.clientHeight;
+		const below = h - r.bottom - gap - pad, above = r.top - gap - pad;
+		const top = box.height <= below || below >= above ? r.bottom + gap : r.top - box.height - gap;
+		panel.style.left = Math.max(pad, Math.min(r.left, w - box.width - pad)) + "px";
+		panel.style.top = Math.max(pad, Math.min(top, h - box.height - pad)) + "px";
+	}
+	for (const button of document.querySelectorAll<HTMLButtonElement>(".glossary > button[popovertarget]")) {
+		const panel = button.popoverTargetElement;
+		if (!(panel instanceof HTMLElement) || !panel.showPopover) continue;
+		const leave = () => {
+			cancel();
+			if (active?.button === button && !active.pinned)
+				timer = setTimeout(() => { if (active?.button === button && !active.pinned) close(); }, 180);
+		};
+		button.addEventListener("pointerenter", e => { if (e.pointerType !== "touch") open(button, panel); });
+		button.addEventListener("pointerleave", e => { if (e.pointerType !== "touch") leave(); });
+		panel.addEventListener("pointerenter", cancel);
+		panel.addEventListener("pointerleave", e => { if (e.pointerType !== "touch") leave(); });
+		button.addEventListener("focus", () => open(button, panel));
+		button.addEventListener("blur", () => { if (active?.button === button && !active.pinned) leave(); });
+		button.addEventListener("click", e => {
+			e.preventDefault(); // O primeiro clique fixa a nota já aberta pelo foco ou hover.
+			if (active?.button === button && active.pinned) close();
+			else open(button, panel, true);
+		});
+		panel.addEventListener("toggle", () => {
+			if (active?.panel === panel && !panel.matches(":popover-open")) close();
+		});
+	}
+	document.addEventListener("keydown", e => { if (e.key === "Escape" && active) close(); });
+	document.addEventListener("pointerdown", e => {
+		if (active && e.target instanceof Node && !active.panel.contains(e.target) && !active.button.contains(e.target)) close();
+	});
+	document.addEventListener("scroll", e => { if (active && e.target !== active.panel) close(); }, true);
+	window.addEventListener("resize", close);
+	window.visualViewport?.addEventListener("resize", close);
+</script>
+
+<style>
+	.term { appearance:none; display:inline; margin:0; padding:0; border:none; background:none; color:var(--programacao); font:inherit; letter-spacing:inherit; text-decoration:underline dotted; text-underline-offset:.18em; cursor:help; }
+	.term:focus-visible { outline:2px solid var(--programacao); outline-offset:2px; }
+	.note { position:fixed; inset:auto; margin:0; left:8px; bottom:8px; width:min(19rem,calc(100% - 16px)); max-height:calc(100dvh - 16px); overflow:auto; padding:14px; background:var(--surface); color:var(--text); border:1px solid var(--programacao); box-shadow:0 4px 16px #0008; font:1rem/1.5 Georgia,serif; }
+	.note[style] { bottom:auto; }
+	.heading,.translation { display:block; }
+	.heading { color:var(--programacao); border-bottom:1px solid var(--line); padding-bottom:8px; margin-bottom:8px; font:bold .9rem/1.45 monospace; }
+	.translation { margin-bottom:4px; }
+</style>

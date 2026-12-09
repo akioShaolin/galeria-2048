@@ -262,7 +262,7 @@ Quando houver um `MYPOV.md`, leia-o por inteiro **antes de redigir ou revisar** 
 
 Preserve a voz, a personalidade, a curiosidade, o humor e as etapas que levaram aos experimentos e às descobertas importantes. Organize o texto e melhore a leitura sem apagar detalhes pessoais que dão sentido à história ou reduzi-la automaticamente a um relatório impessoal. Não invente sentimentos, lembranças, motivações ou acontecimentos. Se faltar um detalhe pessoal que mude o relato, consulte o autor em vez de preencher a lacuna.
 
-O arquivo de origem pode ser privado: o nome não concede autorização para reproduzi-lo ou divulgar dados de terceiros. Preserve o original. Se houver uma versão para publicação, revise a privacidade separadamente e ligue-a pelo README técnico quando fizer sentido, como o `RELATO_DO_AUTOR.md` do SERIAL SAVER.
+O arquivo de origem pode ser privado: o nome não concede autorização para reproduzi-lo ou divulgar dados de terceiros. Preserve o original. Se houver uma versão para publicação, revise a privacidade separadamente e ligue-a pelo README técnico quando fizer sentido, como o `MYPOV.md` do SERIAL SAVER.
 
 ---
 
@@ -609,3 +609,34 @@ Se a resposta a 2, 3, 7, 8, 9 ou 10 for “sim”, corrigir antes de encerrar.
 - A ordem das descobertas, os erros e as mudanças de rumo foram preservados?
 - As motivações e lembranças vêm do relato do autor ou o agente completou alguma lacuna por conta própria?
 - O texto soa como a história do autor, em vez de um relatório técnico ou um resumo genérico?
+
+# 24 Classificação
+
+## 24.1 Matemática Aplicada
+
+A categoria **MATEMÁTICA APLICADA** deve identificar conteúdos nos quais a matemática desempenha um papel relevante na investigação, modelagem ou solução de um problema concreto.
+
+A presença de cálculos, fórmulas, conversões de unidades, operações aritméticas ou bibliotecas matemáticas não é, isoladamente, suficiente para justificar a classificação.
+
+Para receber a categoria, o conteúdo deve:
+
+- Apresentar um problema cuja compreensão ou solução dependa significativamente de um conceito, modelo ou método matemático.
+- Explicar como o problema real foi representado matematicamente.
+- Desenvolver as equações, algoritmos ou raciocínios relevantes, esclarecendo suas variáveis, hipóteses e limitações.
+- Relacionar a fundamentação matemática à implementação ou aos resultados do projeto.
+
+A dificuldade formal da matemática não é um requisito. Conceitos elementares podem justificar a classificação quando constituem parte central da investigação.
+
+Sempre que contribuir para a compreensão, utilizar exemplos numéricos, demonstrações, gráficos interativos e representações geométricas.
+
+Não acrescentar fundamentação matemática artificialmente apenas para justificar a categoria. A exploração deve decorrer naturalmente da história e do propósito do projeto.
+
+Distinguir o raciocínio utilizado durante o desenvolvimento original das explicações e análises acrescentadas posteriormente.
+
+A classificação não representa um nível de qualidade, importância ou dificuldade do projeto. Representa uma característica do seu conteúdo técnico e editorial.
+
+A inclusão da categoria deve ser acompanhada de fundamentação matemática adequada na página correspondente.
+
+## 25. Notas de glossário
+
+Quando uma sigla ou um conceito pedir uma explicação curta, marque de preferência a primeira ocorrência relevante com `GlossaryTerm`. Consulte o [cadastro e as convenções](glossary/README.md) antes de definir um termo; não repita definições nem crie tooltips isolados. Preserve o nome original em inglês quando aplicável e confira a definição na fonte técnica. Novas entradas e marcações seguem a direção editorial do autor, sem substituição automática. O parágrafo deve fazer sentido fechado: raciocínios essenciais, derivações e avisos de segurança ficam no texto.

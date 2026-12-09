@@ -85,6 +85,7 @@ Imagens ampliáveis usam `EditorialImage.astro` junto de `ImageLightbox.astro`. 
 
 ## Guias técnicos
 
+- [Glossário técnico](docs/glossary/README.md) — notas contextuais reutilizáveis, com definições centralizadas e inclusão por decisão editorial do autor.
 - [Monster Hub](docs/monster-hub/README.md) — cadastro histórico, validação e layout do grafo.
 - [Monster Hub Studio](docs/monster-hub/STUDIO.md) — simulação dos modos de otimização, editor histórico e gravação local com revisão.
 - [Gráficos interativos](docs/interactive-charts/README.md) — dados locais, zoom, inspeção e exemplos do CURVE LAB.

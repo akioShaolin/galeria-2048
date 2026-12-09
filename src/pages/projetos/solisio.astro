@@ -7,6 +7,10 @@ import Tag from "../../components/Tag.astro";
 import EditorialImage from "../../components/EditorialImage.astro";
 import ImageLightbox from "../../components/ImageLightbox.astro";
 import LineageGraph from "../../components/LineageGraph.astro";
+import Formula from "../../components/Formula.astro";
+import SolisioPontos from "../../components/SolisioPontos.astro";
+import GlossaryTerm from "../../components/GlossaryTerm.astro";
+import ModelViewer3D from "../../components/ModelViewer3D.astro";
 import { getProject } from "../../data/projects";
 
 const project = getProject("solisio");
@@ -39,6 +43,27 @@ const assets = "/images/solisio/";
 			<EditorialImage src={assets + "csv-das-cidades.webp"} alt="CSV dos municípios de Rondônia. A primeira linha de dados traz o código 110001, a UF RO e o nome Alta Floresta d’Oeste, separados por ponto e vírgula." caption="O ponto de partida da consulta. Nesse CSV aparecem os nomes que eu podia escolher; a ligação com as coordenadas era feita pelo código do município." fit="contain" variant="portrait" />
 			<p>Com a sede localizada, faltava descobrir qual ponto do atlas usar. Em outra aba, deixei calculados os senos e cossenos da latitude e da longitude de cada ponto. Com esses valores, o Excel comparava as distâncias angulares até a sede e buscava os doze índices do ponto mais próximo. Foi um sacrifício deixar aquela conta toda montada, mas na consulta seguinte bastava escolher a cidade.</p>
 			<EditorialImage src={assets + "tabela-distancias.webp"} alt="Planilha com os pontos do atlas identificados de 1 a 34. As quatro primeiras colunas mostram os cossenos e senos da latitude e da longitude; a quinta mostra a distância em radianos." caption="Cada linha representa um ponto do atlas. As quatro primeiras colunas ficavam prontas; o que eu procurava, a cada consulta, era o menor valor na coluna de distância." fit="contain" variant="portrait" />
+			<h3>Por que quatro colunas de senos e cossenos?</h3>
+			<p>A cidade mudava a cada consulta, mas os pontos do atlas não saíam do lugar. Por isso valia a pena guardar, em cada linha, o seno e o cosseno de cada uma das duas coordenadas. Além disso, se eu fizesse com que o excel calculasse os senos e cossenos somente na hora da comparação, demorava vários minutos até ele varrer os mais de 72 mil pontos. Para entender a quinta coluna, imagine dois raios saindo do centro da Terra: um até a cidade e outro até o ponto do atlas. O número na tela é o ângulo entre eles, em radianos.</p>
+			<figure class="esfera">
+				<ModelViewer3D src="/models/solisio/esfera-geodesica.glb" viewMode="object" title="[ MODELO 3D / ESFERA ]" initialOrbit="0deg 90deg 110%" interactionPrompt="none"
+					alt="Esfera translúcida com dois raios cianos saindo do centro O até P₁ e P₂. O pequeno arco marca o ângulo θ entre eles. O arco laranja liga os dois pontos pela superfície."
+					anchors={[
+						{ id:"p1", label:"P₁", position:"-0.64m 0.585m 0.4981717m", normal:"-0.64 0.585 0.4981717" },
+						{ id:"p2", label:"P₂", position:"0.835m 0.175m 0.52168m", normal:"0.835 0.175 0.52168" },
+						{ id:"origem", label:"O", position:"0m 0m 0m", normal:"0 0 1" },
+						{ id:"angulo", label:"θ", position:"0.0530407m 0.2067226m 0.2774031m", normal:"0.1515447 0.5906359 0.7925802" },
+					]} />
+				<figcaption>Gire a esfera para ver os dois raios por outros ângulos. P₁ representa a sede do município e P₂, um ponto do atlas. O arco laranja mostra o caminho mais curto entre eles pela superfície. A abertura entre os raios foi ampliada para facilitar a visualização.</figcaption>
+			</figure>
+			<p>Numa Terra esférica de raio <Formula tex={String.raw`R=6\,371\ \mathrm{km}`} />, a distância pela superfície é <Formula tex={String.raw`d_i=R\theta_i`} />. Como todas as linhas usam o mesmo raio positivo, multiplicar cada ângulo por ele não muda a ordem. Para escolher a linha, eu nem precisava passar de radianos para quilômetros.</p>
+			<details><summary>De onde saía o ângulo da quinta coluna?</summary>
+				<p>Chame a cidade consultada de <Formula tex="q" /> e o ponto da linha <Formula tex="i" /> do atlas de <Formula tex="p_i" />. A latitude é <Formula tex={String.raw`\varphi`} /> e a longitude, <Formula tex={String.raw`\lambda`} />. Primeiro, o cosseno da diferença de longitude pode ser escrito usando as colunas já prontas:</p>
+				<Formula display singleLine tex={String.raw`c_i = \cos(\lambda_i-\lambda_q) = \cos\lambda_i\cos\lambda_q +\sin\lambda_i\sin\lambda_q.`} />
+				<p>Entra então a latitude de cada ponto. Pela lei dos cossenos na esfera, o ângulo no centro da Terra satisfaz:</p>
+				<Formula display singleLine tex={String.raw`\cos\theta_i = \sin\varphi_q\sin\varphi_i + \cos\varphi_q\cos\varphi_i\,c_i.`} />
+				<p>A função <code>ACOS</code> do Excel faz o caminho de volta: recebe esse cosseno e devolve o ângulo. O menor ângulo da quinta coluna identificava a linha de onde vinham os doze valores do formulário.</p>
+			</details>
 			<EditorialImage src={assets + "consulta-canta.webp"} alt="Formulário com RR e Cantá selecionados, campos de coordenadas e doze índices mensais." caption="Na REV00, era por este formulário em VBA que eu fazia a consulta. Aqui, escolhi Cantá (RR) e recebi os doze valores de irradiação global horizontal do INPE/LABREN." fit="contain" variant="detail" />
 			<p>Na REV01, eu já podia ver a variação ao longo do ano num gráfico da planilha. Mudou também a grandeza consultada: essa revisão usava a irradiação direta normal (DNI), diferente tanto da global horizontal da REV00 quanto da irradiação no plano inclinado que consulto hoje.</p>
 			<EditorialImage src={assets + "rev01-formulario.webp"} alt="Formulário Consulta de Índices da REV01 com campos de latitude e longitude, Tabapuã (SP) selecionada e doze índices de janeiro a dezembro." caption="Formulário em VBA da REV01. A consulta continuava disponível por coordenadas ou por município; os valores de irradiação direta normal apareciam lado a lado." fit="contain" variant="detail" />
@@ -56,6 +81,48 @@ const assets = "/images/solisio/";
 			<p>No Solísio, escolher um município significa partir da <strong>sede municipal</strong>. Para consultar um terreno específico, informo suas coordenadas em graus decimais ou em graus, minutos e segundos. O aplicativo procura o ponto mais próximo em até 15 km. Se houver mais de um, posso trocar em <strong>Outros pontos até 15 km</strong>; se não houver nenhum, ele não mostra um índice para aquele local.</p>
 			<p>No solar, comparo as médias diárias de cada mês no plano horizontal ou no plano com inclinação igual à latitude. Em Caldas Novas (GO), por exemplo, a média diária anual no plano horizontal é de 5,291 kWh/m²/dia na base incorporada. Para levar os resultados ao Excel, uso <strong>Copiar tabela</strong>: o período vai numa coluna, o valor na outra.</p>
 			<EditorialImage src={assets + "solar-caldas-novas.webp"} alt="Consulta solar de Caldas Novas no Android com gráfico mensal e tabela abaixo." caption="Caldas Novas (GO) no Android. As doze médias mensais e a média diária anual vêm do Atlas Brasileiro de Energia Solar, INPE/LABREN." fit="contain" variant="portrait" />
+			<h3>Por que 5,291?</h3>
+			<p>Na base incorporada, a sede de Caldas Novas está em −17,74° de latitude e −48,62° de longitude. Repare nos pontos 1 e 4: os dois dão 5,291 kWh/m²/dia na média anual. Em janeiro, porém, o primeiro dá 5,635 e o quarto, 5,622. Só pelo valor anual eu não saberia qual série levar para o gráfico. A distância resolve: o ponto 1 fica a 5,345 km da sede. É por isso que a consulta abre com o ID 15437.</p>
+			<SolisioPontos />
+			<details><summary>Da esfera ao elipsoide: o que muda na escolha?</summary>
+				<p>Conheço as coordenadas das duas pontas e quero a distância entre elas pela superfície. Essa pergunta é o <strong>problema geodésico inverso</strong>. A planilha tratava a Terra como esfera; o aplicativo usa o elipsoide WGS84, ligeiramente achatado nos polos. Na <a href="https://github.com/akioShaolin/solisio/blob/51822145532a906967ee52123002390be54398f1/solisio.js#L19-L75">rotina de busca do Solísio</a>, o <a href="https://www.ngs.noaa.gov/PUBS_LIB/inverse.pdf">método inverso de Vincenty</a> refina o cálculo por iterações.</p>
+				<p>Se eu usar hoje as mesmas coordenadas da sede e do ponto 15437 nos dois modelos, obtenho 5.359,71 m na esfera e 5.345,49 m no elipsoide. Os 14,22 m de diferença não mudam a linha escolhida neste exemplo. Essas casas decimais servem para comparar os modelos: a posição da sede na base só tem duas casas em graus.</p>
+				<p>No aplicativo, <Formula tex="d_i" /> é a distância no WGS84, em metros. Primeiro entram os pontos a até 15 km, inclusive, antes de qualquer arredondamento:</p>
+				<Formula display tex={String.raw`C(q)=\{\,i\mid d_i\leq 15\,000\ \mathrm{m}\,\}`} />
+				<p>Se esse conjunto estiver vazio, a consulta fica sem índice. Caso contrário, procuro a linha que atinge a menor distância:</p>
+				<Formula display tex={String.raw`i^\star\in\underset{i\in C(q)}{\operatorname{arg\,min}}\ d_i`} />
+				<p>O resultado de <em>arg min</em> é a linha, não a distância. Se mais de uma atingir o mínimo, o aplicativo desempata pela ordem dos IDs; as demais candidatas continuam disponíveis. Escolher uma linha não interpola a irradiação, não estima a geração de energia nem ajusta parâmetros de vento para o terreno.</p>
+			</details>
+			<details><summary>Para onde foram os metros quadrados?</summary>
+				<p>Em Caldas Novas, o Solísio me devolveu 5,291 kWh/m²/dia no plano horizontal. Com uma placa de 510 Wp, ou 0,510 kWp, dá vontade de multiplicar 5,291 por 0,510 e chamar o resultado de kWh por dia. Mas, se eu escrever as unidades no papel, onde é que eu cancelo o metro quadrado?</p>
+				<p>Para conferir a conta, peguei a ficha técnica de uma Trina Solar TSM-NEG18R.28 de 510 Wp. Comecei pelas dimensões da placa.</p>
+				<EditorialImage src={assets + "trina-dimensoes.webp"} alt="Desenho do módulo Trina com as dimensões de 1.961 × 1.134 × 30 mm destacadas em vermelho." caption="Para calcular a área da face do módulo, usei o comprimento e a largura. Os 30 mm são a espessura." fit="contain" variant="detail" />
+				<Formula display tex={String.raw`A = 1{,}961\,\mathrm{m}\times 1{,}134\,\mathrm{m} = 2{,}223774\,\mathrm{m^2}.`} />
+				<p>Depois fui olhar em que condições a Trina chegou aos 510 Wp. Esse é o valor de pico que a ficha informa para as condições padrão de ensaio (<GlossaryTerm id="stc" />).</p>
+				<EditorialImage src={assets + "trina-dados-stc.webp"} alt="Tabela elétrica da Trina com eficiência de 22,9% na coluna de 510 Wp e condições de ensaio destacadas em vermelho." caption="Na coluna de 510 Wp, a Trina informa a eficiência do módulo com uma casa decimal." fit="contain" variant="detail" />
+				<p>Fonte dos dois recortes: <a href="https://www-cdn.trinasolar.com/wwwstorage/sites/3/DT-M-0088-D-Datasheet_Vertex-S_NEG18R.28_EN_2024_C.pdf#page=2">Trina Solar — Vertex S+ TSM-NEG18R.28, versão TSM_EN_2024_C, p. 2</a>.</p>
+				<p>Chamei a irradiância de referência de <Formula tex={String.raw`G_{\mathrm{STC}}`} />. Os 1.000 W/m² da ficha equivalem a 1 kW/m². Multiplicando pela área, encontro a potência solar que chega à face da placa:</p>
+				<Formula display tex={String.raw`P_{\mathrm{inc}} = A\,G_{\mathrm{STC}} = 2\,223{,}774\,\mathrm{W}.`} />
+				<p>Quanto disso a placa entrega nos terminais? Multipliquei a potência incidente pela eficiência de 22,9% que aparece na tabela.</p>
+				<Formula display tex={String.raw`P_{\mathrm{el}}=P_{\mathrm{inc}}\,\eta_{\mathrm{STC}} =2\,223{,}774\,\mathrm{W}\times 0{,}229 \approx 509{,}24\,\mathrm{W}.`} />
+				<p>E os 510 W da ficha? Fiz o caminho de volta: dividi a potência elétrica nominal pela potência solar incidente.</p>
+				<Formula display tex={String.raw`\eta_{\mathrm{STC}} = \frac{510}{2\,223{,}774} \approx 22{,}934\%.`} />
+				<p>Com uma casa decimal, cheguei aos mesmos 22,9% da tabela. O arredondamento já explica a diferença. E ficou mais fácil entender o que eu levava para a conta quando anotava só os 510 Wp: a potência de pico já reúne a área da placa e a eficiência de conversão sob a irradiância de referência.</p>
+				<Formula display tex={String.raw`P_{\mathrm{STC}}=G_{\mathrm{STC}}\,A\,\eta_{\mathrm{STC}}.`} />
+				<p>Se eu isolar a área multiplicada pela eficiência, os metros quadrados aparecem de novo:</p>
+				<Formula display tex={String.raw`A\,\eta_{\mathrm{STC}} = \frac{P_{\mathrm{STC}}}{G_{\mathrm{STC}}} = \frac{0{,}510\,\mathrm{kW}}{1\,\mathrm{kW/m^2}} = 0{,}510\,\mathrm{m^2}.`} />
+				<p>A placa continua ocupando cerca de 2,224 m². Nessa conta, ela equivale a uma placa ideal de 0,510 m² que convertesse em eletricidade toda a energia solar incidente.</p>
+				<p>Agora dá para voltar ao Solísio. A <em>irradiância</em> é a potência solar por unidade de área em um instante. A <em>irradiação diária</em>, <Formula tex="H" />, é a energia que chega a cada metro quadrado ao longo do dia. Mantendo a eficiência de referência, multiplico a irradiação no plano da placa pela área e pela eficiência. Posso escrever a mesma conta de duas formas:</p>
+				<Formula display tex={String.raw`E_{\mathrm{ideal}} = H\,A\,\eta_{\mathrm{STC}} = H\,\frac{P_{\mathrm{STC}}}{G_{\mathrm{STC}}}.`} />
+				<p>Agora as unidades fecham:</p>
+				<Formula display tex={String.raw`\frac{\mathrm{kWh}}{\mathrm{m^2}\cdot\mathrm{dia}}\cdot\frac{\mathrm{kW}}{\mathrm{kW}/\mathrm{m^2}} =\frac{\mathrm{kWh}}{\mathrm{dia}}.`} />
+				<p>Também posso fazer a divisão primeiro. Quando divido a irradiação diária pela irradiância de referência, encontro as <strong>horas de sol pleno (HSP)</strong>: por quanto tempo seria preciso receber 1 kW/m² para acumular a mesma energia por metro quadrado?</p>
+				<Formula display tex={String.raw`\mathrm{HSP}=\frac{H}{G_{\mathrm{STC}}} =\frac{5{,}291\,\tfrac{\mathrm{kWh}}{\mathrm{m^2}\cdot\mathrm{dia}}}{1\,\tfrac{\mathrm{kW}}{\mathrm{m^2}}} =5{,}291\,\mathrm{h/dia}.`} />
+				<p>Para uma única placa de 510 Wp no plano horizontal, usando a média diária anual de Caldas Novas, a estimativa fica assim:</p>
+				<Formula display tex={String.raw`E_{\mathrm{ideal}}=P_{\mathrm{STC}}\times\mathrm{HSP} =0{,}510\,\mathrm{kW}\times 5{,}291\,\tfrac{\mathrm{h}}{\mathrm{dia}} \approx 2{,}698\,\mathrm{kWh/dia}.`} />
+				<p><strong>Eu estava dividindo por 1 o tempo todo. Só que esse 1 tinha unidade.</strong> É por isso que consigo fazer a conta com os 510 Wp sem procurar a área e a eficiência da placa toda vez.</p>
+				<p>Os 2,698 kWh/dia são uma estimativa ideal deste exemplo, não uma previsão do aplicativo. Na instalação real, a temperatura das células, o sombreamento e as perdas na conversão também influenciam a energia entregue. O que o Solísio fornece é a irradiação usada como ponto de partida.</p>
+			</details>
 			<p>Já o gráfico de Jaguaré (ES) tem uma única barra: 5,767 m/s. Não faltaram onze meses. A grade do CEPEL traz uma média <strong>anual</strong> da velocidade do vento a 100 m, além dos parâmetros de escala (C) e forma (k) da distribuição de Weibull. Para a densidade de potência, consulto o <a href="https://novoatlas.cepel.br/index.php/mapas-tematicos/">mapa temático do CEPEL</a>: o CSV nacional não traz esse valor numérico.</p>
 			<EditorialImage src={assets + "vento-jaguare.webp"} alt="Consulta de Jaguaré no navegador, com uma barra anual e velocidade do vento de 5,767 m/s." caption="Jaguaré (ES) na versão web. Fonte: Atlas Eólico Brasileiro, CEPEL, simulações de 2013 a 100 m." fit="contain" />
 		</section>
@@ -106,6 +173,10 @@ const assets = "/images/solisio/";
 	}
 </script>
 <style>
+	.esfera { margin:32px 0; }
+	.esfera figcaption { margin-top:10px; color:var(--muted); font:.9rem/1.55 monospace; }
+	.esfera :global([slot="hotspot-p1"]) { transform:translate(-14px,-10px); }
+	.esfera :global([slot="hotspot-origem"]) { transform:translate(-9px,12px); }
 	main { width:min(1180px, calc(100% - 48px)); margin:auto; padding:54px 0 90px; }
 	.hero { display:grid; grid-template-columns:2fr 1fr; align-items:center; gap:32px; padding-bottom:50px; }
 	.logo { width:100%; max-width:340px; height:auto; justify-self:center; }
@@ -118,6 +189,9 @@ const assets = "/images/solisio/";
 	section > :not(iframe), .subtitle { max-width:760px; }
 	section p:not(.signal),li,.subtitle { font:1.125rem/1.8 Georgia,serif; }
 	section a { color:var(--programacao); text-decoration:underline; }
+	h3 { font: bold 1.45rem/1.25 Arial,sans-serif; margin:2rem 0 .65rem; }
+	details { margin:1rem 0 2rem; padding:12px 16px; border:1px solid var(--line); background:var(--surface); }
+	summary { color:var(--matematica-aplicada); cursor:pointer; font-weight:bold; }
 	button { padding:12px 16px; border:1px solid var(--programacao); color:var(--programacao); background:var(--surface); cursor:pointer; font:inherit; }
 	iframe { width:100%; height:clamp(580px,85vh,980px); border:1px solid var(--line); }
 	:focus-visible { outline:2px solid var(--programacao); outline-offset:3px; }

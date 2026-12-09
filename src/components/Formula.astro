@@ -1,0 +1,25 @@
+---
+import katex from "katex";
+import "katex/dist/katex.min.css";
+
+// Apenas TeX escrito no repositório. Exemplos:
+// No parágrafo: <Formula tex={String.raw`\theta_i`} />
+// Fora do parágrafo: <Formula display tex={String.raw`d_i = R\theta_i`} />
+// Em blocos, a equação usa a largura disponível. Use singleLine para comparar
+// uma identidade inteira sem quebrá-la (rolagem local se faltar espaço).
+interface Props { tex: string; display?: boolean; singleLine?: boolean }
+const { tex, display = false, singleLine = false } = Astro.props;
+const html = katex.renderToString(tex, {
+	displayMode: display, output: "htmlAndMathml", throwOnError: true, trust: false,
+});
+---
+{display
+	? <div class:list={["equacao", { "linha-unica": singleLine }]} tabindex="0" role="region" aria-label="Equação" set:html={html} />
+	: <span set:html={html} />}
+<style>
+	.equacao { max-width:100%; overflow-x:auto; padding:.3em .5em; color:inherit; }
+	.equacao:focus-visible { outline:2px solid var(--matematica-aplicada); outline-offset:2px; }
+	.equacao :global(.katex-display) { margin:.4em 0; }
+	.equacao :global(.katex-display > .katex) { text-align:left; white-space:normal; }
+	.linha-unica :global(.katex-display > .katex) { width:max-content; white-space:nowrap; }
+</style>

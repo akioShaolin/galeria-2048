@@ -9,6 +9,8 @@
 
 ## Componentes compartilhados
 
+Para explicar um termo junto ao texto, consulte o [glossário técnico](glossary/README.md). Reutilize o cadastro e o componente em vez de repetir definições ou criar tooltips por página.
+
 | Tarefa | Onde começar |
 | --- | --- |
 | Inserir uma imagem editorial | [EditorialImage](../src/components/EditorialImage.astro) renderiza imagem, texto alternativo e legenda. Um único [ImageLightbox](../src/components/ImageLightbox.astro) por página amplia as imagens num diálogo, reutiliza a legenda e devolve o foco ao botão de origem ao fechar. Prefira `contain` para esquemas que não podem ser cortados. |

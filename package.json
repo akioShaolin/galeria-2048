@@ -16,7 +16,8 @@
     "@astrojs/sitemap": "^3.7.6",
     "@google/model-viewer": "^4.4.0",
     "astro": "^7.4.13",
-    "cytoscape": "^3.35.0"
+    "cytoscape": "^3.35.0",
+    "katex": "^0.19.1"
   },
   "devDependencies": {
     "@babel/parser": "7.29.15",

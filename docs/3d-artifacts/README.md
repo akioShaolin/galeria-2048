@@ -21,6 +21,8 @@ Original aprovado → conversão local → GLB em public/models/
 | `alt` | Descrição do objeto, placa ou peça. |
 | `viewMode` | `pcb` (padrão) exibe vistas superior e inferior; `object` usa apresentação para peça mecânica. |
 | `initialOrbit` | Órbita inicial opcional, também usada por **Reenquadrar**. |
+| `title` / `interactionPrompt` | Título opcional da instância e dica de movimento (`auto` por padrão; `none` mantém a câmera parada até a interação). |
+| `anchors` | Lista opcional de rótulos nativos com `id`, `label`, `position` e `normal` no modelo. Não capturam gestos; a orientação determina a visibilidade e os primeiros da lista têm prioridade se houver sobreposição. |
 | `downloadHref` | Link opcional para o original aprovado. |
 | `downloadLabel` | Legenda do link, por padrão **BAIXAR ARQUIVO**. |
 
