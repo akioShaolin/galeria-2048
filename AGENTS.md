@@ -15,6 +15,7 @@ Estas regras têm precedência operacional dentro deste repositório.
 11. Depois de implementar código, execute as validações aplicáveis e nunca afirme ter testado algo que não foi testado.
 12. O agente organiza e implementa a história de akioShaolin; não se torna coautor factual dela.
 13. Em narrativas históricas, apresente o contexto antes da solução e entreviste o autor se faltar experiência pessoal essencial, conforme o [guia editorial](docs/AI_EDITORIAL_GUIDE.md).
+14. Todo commit autorizado da Galeria deve seguir a sequência numérica do repositório: `N - Descrição em português`. Confira o histórico antes de propor ou criar a mensagem e use o próximo número, sem pular, repetir ou reiniciar a contagem por branch. Veja a seção 15 do [guia editorial](docs/AI_EDITORIAL_GUIDE.md).
 
 A orientação editorial completa está em:
 

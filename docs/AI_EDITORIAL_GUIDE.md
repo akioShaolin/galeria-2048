@@ -454,6 +454,14 @@ A autorização para editar arquivos localmente **não** implica autorização p
 
 Uma autorização dada em uma tarefa anterior não deve ser presumida para uma tarefa nova.
 
+## Numeração dos commits da Galeria
+
+O título de todo novo commit da Galeria -2048 deve seguir o formato `N - Descrição em português`, inclusive em commits de merge. A sequência é única para o repositório, independentemente da branch, do número do projeto ou da versão do software.
+
+Antes de sugerir a mensagem e novamente antes de criar um commit autorizado, consulte `git log --all --format="%s"`. Identifique o maior número já usado no início de um título nesse formato e some um. Ignore mensagens antigas sem numeração: elas não reiniciam nem avançam a sequência. Por exemplo, depois de `55 - Descrição anterior`, use `56 - Descrição da alteração`.
+
+Não pule nem reutilize números. Se o histórico mudar durante o trabalho, confira a sequência novamente. Não reescreva commits antigos para adequá-los à regra.
+
 ---
 
 # 16. Aprovação antes de escrever

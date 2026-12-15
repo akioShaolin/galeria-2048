@@ -669,41 +669,119 @@ export const projects: Project[] = ([
 		type: "PROJETO",
 		number: "012",
 		title: "VITALREGISTRO",
-		description: "Um aplicativo Android local e open source para registrar pressão, pulso, peso e glicemia — da primeira versão funcional a um modelo de dados mais completo.",
+		description: "Do primeiro ponto no celular aos gráficos com dois eixos: como o uso diário mudou um aplicativo Android em Python, Kivy e SQLite.",
 		image: "/images/vital-registro/apresentacao.png",
 		path: "/projetos/vital-registro/",
 		categories: [
 			{ label: "PROGRAMAÇÃO", tone: "programacao" },
 			{ label: "EXPERIMENTAÇÃO", tone: "experimentacao" },
 		],
-		keywords: ["VitalRegistro", "Android", "Python", "Kivy", "SQLite", "pressão arterial", "pulso", "peso", "glicemia", "CSV", "UUID", "importação", "Buildozer", "python-for-android", "Google Colab", "Storage Access Framework", "build reproduzível", "open source"],
+		keywords: [
+			"VitalRegistro",
+			"Android",
+			"Python",
+			"Kivy",
+			"SQLite",
+			"pressão arterial",
+			"pulso",
+			"peso",
+			"glicemia",
+			"CSV",
+			"UUID",
+			"importação",
+			"Buildozer",
+			"python-for-android",
+			"Google Colab",
+			"Storage Access Framework",
+			"build reproduzível",
+			"open source",
+			"saturação de oxigênio",
+			"gráficos com dois eixos"
+		],
 		page: {
-			code: "VITALREGISTRO",
-			subtitle: "Um aplicativo Android open source para registrar pressão arterial, pulso, peso e glicemia localmente — criado a partir de uma necessidade pessoal e transformado pelo uso real.",
-			status: [
-				{ label: "STATUS", value: "● EM DESENVOLVIMENTO", tone: "programacao" },
-				{ label: "VERSÃO ATUAL", value: "v0.3.0 / DEBUG" },
-				{ label: "PLATAFORMA", value: "ANDROID / ARM64-V8A" },
-				{ label: "LICENÇA", value: "MIT" },
+			"code": "VITALREGISTRO",
+			"subtitle": "Comprei um aparelho de pressão e fiquei com uma pergunta: onde guardar as medições? Comecei com um formulário. Na quarta versão, eu já queria escolher quais curvas ver juntas.",
+			"status": [
+				{
+					"label": "STATUS",
+					"value": "● EM DESENVOLVIMENTO",
+					"tone": "programacao"
+				},
+				{
+					"label": "VERSÃO ATUAL",
+					"value": "v0.4.0 / DEBUG"
+				},
+				{
+					"label": "PLATAFORMA",
+					"value": "ANDROID / ARM64-V8A"
+				},
+				{
+					"label": "LICENÇA",
+					"value": "MIT"
+				}
 			],
-			timeline: [
-				{ year: "ORIGEM", title: "Onde guardar as medições?", text: "A compra de um aparelho de pressão criou uma necessidade simples: registrar medições com data, horário e observações." },
-				{ year: "DESENVOLVIMENTO", title: "Python, Kivy e SQLite", text: "A planilha possível deu lugar a um aplicativo local, editável e sem dependência de servidor." },
-				{ year: "v0.1.0", title: "Primeiro marco funcional", text: "O APK debug ARM64 levou persistência, histórico, gráficos e exportação ao primeiro teste em hardware real." },
-				{ year: "USO REAL", title: "O modelo simples mostrou seus limites", text: "Pressão e peso precisavam deixar de compartilhar o mesmo registro; glicemia e restauração por CSV também passaram a fazer sentido." },
-				{ year: "v0.2.0", title: "Tipos independentes e CSV formato 2", text: "Novo schema, UUID persistente, formulários próprios, histórico filtrável, gráficos interativos e importação com prévia transformaram o aplicativo." },
-				{ year: "06/10/2026", title: "Segundo marco documentado", text: "A release v0.2.0 preserva o APK debug ARM64 e seus metadados de build, mantendo explícitas as validações Android ainda pendentes." },
-				{year: "v0.3.0", title: "Ganhando personalidade", text: "A versão conta com efeitos visuais e sonoros, além de uma visualização mais aprimorada dos registros"},
+			"timeline": [
+				{
+					"year": "ORIGEM",
+					"title": "Onde guardar as medições?",
+					"text": "A compra de um aparelho de pressão criou uma necessidade simples: registrar medições com data, horário e observações."
+				},
+				{
+					"year": "30/09/2026",
+					"title": "Um ponto no celular",
+					"text": "Primeiro teste no Galaxy M55: o registro continuou lá depois de reabrir o aplicativo."
+				},
+				{
+					"year": "01/10/2026",
+					"title": "v0.1.0 · Primeiro APK publicado",
+					"text": "Pressão, pulso e peso no mesmo registro, com histórico, gráficos e exportação CSV."
+				},
+				{
+					"year": "06/10/2026",
+					"title": "v0.2.0 · Cada medição no seu horário",
+					"text": "Formulários independentes, glicemia e importação com prévia no formato CSV 2."
+				},
+				{
+					"year": "09/12/2026",
+					"title": "v0.3.0 · Um intervalo à escolha",
+					"text": "Pressão e pulso juntos em dois eixos, seleção da medição completa e período personalizado."
+				},
+				{
+					"year": "15/12/2026",
+					"title": "v0.4.0 · Quais curvas eu quero ver?",
+					"text": "Saturação, pulso de duas fontes, gráficos configuráveis, filtros de glicemia e CSV 3."
+				}
 			],
-			specifications: [
-				{ name: "Aplicação", value: "Python / Kivy 2.3.1" },
-				{ name: "Persistência", value: "SQLite local · schema 2" },
-				{ name: "Medições", value: "Pressão/pulso · peso · glicemia" },
-				{ name: "Gráficos", value: "Pressão · pulso · peso · glicemia" },
-				{ name: "Períodos", value: "7 dias · 30 dias · todos · personalizado" },
-				{ name: "Dados portáteis", value: "CSV formato 2 · importação/exportação" },
-				{ name: "Artefato", value: "DEBUG · ARM64-V8A" },
-			],
+			"specifications": [
+				{
+					"name": "Aplicação",
+					"value": "Python / Kivy 2.3.1"
+				},
+				{
+					"name": "Persistência",
+					"value": "SQLite local · esquema 3"
+				},
+				{
+					"name": "Medições",
+					"value": "Pressão, pulso, peso, glicemia e saturação"
+				},
+				{
+					"name": "Gráficos",
+					"value": "Até duas grandezas, com eixos independentes"
+				},
+				{
+					"name": "Períodos",
+					"value": "7 dias · 30 dias · todos · personalizado"
+				},
+				{
+					"name": "Dados portáteis",
+					"value": "Exporta CSV 3 · importa CSV 2 e 3"
+				},
+				{
+					"name": "Artefato",
+					"value": "DEBUG · ARM64-V8A"
+				}
+			]
 		},
 	},
 	{
