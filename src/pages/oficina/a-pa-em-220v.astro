@@ -1,4 +1,6 @@
 ---
+import { sectionAccent } from "../../data/section-accent.mjs";
+import { areas as accentAreas } from "../../data/areas";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import SiteHeader from "../../components/SiteHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
@@ -24,6 +26,7 @@ const status = [
 	<style is:global>
 		body { background: radial-gradient(circle at 84% 8%, rgba(255,32,199,.055), transparent 560px), linear-gradient(rgba(255,255,255,.014) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.014) 1px, transparent 1px), var(--bg); background-size: auto, 42px 42px, 42px 42px, auto; font-family: Arial, Helvetica, sans-serif; }
 		.hero { padding: 90px 0 70px; border-bottom: 1px solid var(--line); }
+		main .section-label { color: var(--section-accent); }
 		.code, .section-label, .note-label { color: var(--audio); font-family: monospace; font-size: .875rem; line-height: 1.5; letter-spacing: .08em; }
 		h1 { max-width: 1120px; margin: 25px 0 0; font-size: clamp(3rem, 7.3vw, 6.7rem); line-height: .9; letter-spacing: -.06em; }
 		.subtitle { max-width: 920px; margin-top: 35px; color: var(--muted); font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.2rem, 2vw, 1.55rem); line-height: 1.65; }
@@ -68,7 +71,7 @@ const status = [
 	</style>
 
 	<SiteHeader accent="var(--audio)" />
-	<main>
+	<main style={{"--section-accent": sectionAccent(entry, accentAreas).css}}>
 		<section class="hero"><div class="container">
 			<p class="code">[ OFICINA / REPARO / {entry.code} ]</p>
 			<h1>A CAIXA LIGADA<br />EM 220 V.<br />E O SHOW CONTINUOU.</h1>

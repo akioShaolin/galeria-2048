@@ -45,7 +45,7 @@ O servidor de desenvolvimento do Astro fica disponível normalmente em `http://l
 | Comando | Ação |
 | --- | --- |
 | `npm run dev` | Inicia o servidor de desenvolvimento |
-| `npm run studio` | Abre o Monster Hub Studio em `http://127.0.0.1:4096/` (somente local) |
+| `npm run studio` | Inicia a [bancada editorial Studio -4096](docs/studio-4096/README.md) em http://localhost:4096/; o grafo fica em `/monster-hub/` |
 | `npm run build` | Gera o site estático em `dist/` |
 | `npm run preview` | Visualiza localmente o build de produção |
 | `npm run astro -- --help` | Exibe os comandos disponíveis do Astro |
@@ -61,7 +61,7 @@ src/data/               Projetos, artigos, oficina, acervo, áreas e relações
 src/layouts/            Layout base do site
 src/pages/              Rotas e páginas
 src/styles/global.css   Tokens e estilos globais
-studio/                 Editor e laboratório locais do Monster Hub (fora de dist/)
+studio/                 Bancada editorial local e módulo Monster Hub (fora de dist/)
 AGENTS.md               Referência visual, editorial e técnica
 CLAUDE.md               Espelho das instruções canônicas de AGENTS.md
 ```
@@ -114,6 +114,8 @@ usado nas URLs canônicas e no sitemap. Preserve o CNAME ao alterar a publicaç�
 5. revisar o diff para não incluir dados pessoais, segredos ou artefatos gerados.
 
 ## Identidade pública
+
+A Galeria é um acervo público, não um template de livre redistribuição. A [política de direitos](LICENSE) distingue a implementação e o conteúdo editorial originais dos projetos, dependências e materiais que têm licenças próprias.
 
 O projeto é mantido publicamente como **akioShaolin**. Informações pessoais, confidenciais ou irrelevantes ao acervo não devem ser adicionadas automaticamente.
 

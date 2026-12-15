@@ -403,16 +403,23 @@ function adoptState(value) {
 	definitions = value;
 	disk = clone({ relations: value.relations, config: value.config, versions: value.versions });
 	draft = clone({ relations: disk.relations, config: disk.config });
-	nodes.clear();
-	for (const node of value.archive) nodes.set(node.id, node);
-	for (const select of [field("source"), field("target")]) {
-		select.replaceChildren(element("option", "Selecione um conteúdo", { value: "" }), ...value.archive.map(({ id, title }) =>
-			element("option", title + " (" + id + ")", { value: id })));
-	}
+	refreshChoices(value.archive);
 	closeForm(true);
 	drawConfig();
 	$("simulate").disabled = false;
 }
+function refreshChoices(archive) {
+	nodes.clear();
+	for (const node of archive) nodes.set(node.id, node);
+	for (const select of [field("source"), field("target")]) {
+		const previous=select.value;
+		select.replaceChildren(element("option", "Selecione um conteúdo", { value: "" }), ...archive.map(({ id, title }) =>
+			element("option", title + " (" + id + ")", { value: id })));
+		if(previous&&!nodes.has(previous))select.append(element("option","Registro ausente: "+previous,{value:previous}));
+		select.value=previous;
+	}
+}
+$("refresh-choices").onclick=safely(async()=>{const state=await api("state");refreshChoices(state.archive);status("Acervo atualizado. A proposta de relações foi preservada.");});
 $("discard").onclick = () => {
 	if (dirty() && !window.confirm("Descartar todas as alterações não salvas?")) return;
 	draft = clone({ relations: disk.relations, config: disk.config });

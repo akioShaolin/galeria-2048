@@ -33,7 +33,7 @@ Use a infraestrutura compartilhada da Galeria (`InteractiveChart` ou o controlad
 
 Para alterar relações, layout ou interações do Monster Hub, leia `docs/monster-hub/README.md`. Os demais guias e componentes estão em `docs/README.md`.
 
-O [Monster Hub Studio](docs/monster-hub/STUDIO.md) roda com `npm run studio` em `127.0.0.1:4096`. Mantenha sua interface e APIs fora de `public/`, das rotas Astro e do build público. Use o mesmo motor validado da Galeria; regras estruturais não são pesos. Simular não grava arquivos, salvar exige revisão explícita e nunca autoriza publicação Git.
+O [Studio -4096](docs/studio-4096/README.md) roda com `npm run studio` em `localhost:4096`. O [Monster Hub Studio](docs/monster-hub/STUDIO.md) é seu módulo `/monster-hub/`. Mantenha administração, rascunhos e conversores fora de `public/` e do build público. Simular não grava arquivos canônicos; aplicar exige revisão e nunca autoriza publicação Git. No grafo, use o mesmo motor validado; restrições estruturais não são pesos. Ao criar um componente compartilhado, considere um adaptador no Studio quando apropriado e explicitamente no escopo. Demonstrações únicas não exigem adaptador genérico.
 
 # 1. Sobre o projeto
 

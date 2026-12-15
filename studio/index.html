@@ -11,7 +11,7 @@
 <body>
 	<header class="mast">
 		<div><span class="signal">GALERIA -2048 / FERRAMENTA DE MANUTENÇÃO</span><h1>Monster Hub Studio</h1></div>
-		<p class="badge">AMBIENTE LOCAL · 127.0.0.1:4096</p>
+		<a class="badge" href="/">← Voltar ao Studio -4096</a>
 	</header>
 	<main>
 		<div class="workspace">
@@ -33,6 +33,7 @@
 					<span class="signal">02 / CADASTRO HISTÓRICO</span><h2>Editar relações</h2>
 					<div class="group stack"><label>Buscar na lista <input id="relation-search" type="search" placeholder="ID, projeto ou justificativa"></label><label>Tipo <select id="relation-filter"><option value="">Todos</option><option value="parentesco">Parentesco</option><option value="influencia">Influência</option><option value="paralelo">Paralelo</option></select></label></div>
 					<p id="relation-count" class="muted"></p>
+					<button type="button" id="refresh-choices">Atualizar conteúdos sem descartar a proposta</button>
 					<div id="relation-list" class="relation-list" aria-label="Relações cadastradas"></div>
 					<div class="group"><button id="new-relation">Nova relação</button><button id="show-edge">Mostrar aresta</button></div>
 					<form id="relation-form" hidden>

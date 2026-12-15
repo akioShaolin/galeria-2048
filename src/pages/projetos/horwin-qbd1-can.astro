@@ -1,4 +1,6 @@
 ---
+import { sectionAccent } from "../../data/section-accent.mjs";
+import { areas as accentAreas } from "../../data/areas";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import SiteHeader from "../../components/SiteHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
@@ -42,7 +44,7 @@ const canMap = [
 	keywords={project.keywords}
 >
 	<SiteHeader accent="var(--diagnostico)" />
-	<main>
+	<main style={{"--section-accent": sectionAccent(project, accentAreas).css}}>
 		<div class="container">
 			<section class="hero">
 				<div class="hero-copy">
@@ -411,6 +413,7 @@ HIPÓTESE: 16 × 6.000 + 4.000 = 100.000 km</code></pre>
 	.hero > *, .section-grid > *, .media-pair > * { min-width: 0; }
 	.hero .editorial-image { margin: 0; }
 	.hero .editorial-image__trigger img { height: clamp(360px, 38vw, 520px); }
+	main .section-label { color: var(--section-accent); }
 	.code, .section-label, .event-year { color: var(--diagnostico); font: .875rem/1.5 monospace; letter-spacing: .08em; }
 	h1 { margin: 24px 0 0; font-size: clamp(3.9rem, 8.6vw, 7.7rem); line-height: .79; letter-spacing: -.072em; }
 	h1 span { color: var(--programacao); }

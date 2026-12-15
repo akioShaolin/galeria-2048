@@ -1,5 +1,7 @@
 # Glossário técnico
 
+O módulo **Glossário** do [Studio -4096](../studio-4096/README.md) também pode cadastrar ou revisar uma definição mediante diff explícito. Inserir o termo no texto continua sendo uma decisão editorial por ocorrência.
+
 Uma nota explica o termo no ponto em que o leitor precisa dele. Use-a para siglas, protocolos, normas, grandezas ou conceitos com definição breve. A primeira aplicação é **STC**, na leitura da ficha da Trina Solar no Solísio. O raciocínio que depende da irradiância de referência continua no texto.
 
 ## Cadastrar e citar

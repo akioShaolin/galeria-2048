@@ -53,9 +53,7 @@ Converta uma vez, fora do runtime. O navegador recebe GLBs autocontidos, não co
   visualizadores independentes: `perna-esquerda.glb` aponta para
   `suporte-parte-1.stl`; `perna-direita.glb`, para `suporte-parte-2.stl`.
 
-O repositório contém os originais distribuídos e os GLBs, mas não uma CLI
-de conversão desses modelos. Não há um comando local versionado para
-reproduzir as malhas a partir dos originais. STL, Gerber e Excellon não
+O [laboratório local do Studio -4096](../studio-4096/README.md) importa GLB, converte STL com unidade explícita e interpreta o subconjunto documentado de Gerber/Excellon. Os adaptadores são versionados. A nova conversão não é o processo original nem garante cópia idêntica das malhas históricas. STL, Gerber e Excellon não
 são carregados diretamente pelo visualizador; STEP, 3MF e OBJ são
 possíveis entradas de conversores externos, não formatos usados aqui.
 

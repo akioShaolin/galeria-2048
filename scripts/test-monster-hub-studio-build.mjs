@@ -17,8 +17,8 @@ test("dist não distribui interface, endpoints, token ou escrita do Studio", asy
 	const files = await tree("dist");
 	assert(files.some((file) => file.endsWith(path.join("monster-hub", "index.html"))));
 	assert(!files.some((file) => /[\\/]studio[\\/]|[\\/]api[\\/]|[\\/]monsterHubLayoutSettings\.json$/i.test(file)));
-	const needles = ["Monster Hub Studio", "/api/review", "/api/save", "x-monster-hub-token",
-		"127.0.0.1:4096", "C:\\Users\\pedro.sakuma", ".studio-"];
+	const needles = ["Monster Hub Studio", "/api/review", "/api/save", "x-monster-hub-token", "/api/editor/", "cartao-do-rascunho", "studio:preview", "source-editor.mjs",
+		"127.0.0.1:4096", "C:\\Users\\", ".studio-"];
 	for (const file of files.filter((file) => /\.(?:html|js|mjs|css|json)$/i.test(file))) {
 		const content = await readFile(file, "utf8");
 		for (const needle of needles) assert(!content.includes(needle), file + ": " + needle);

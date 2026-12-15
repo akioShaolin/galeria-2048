@@ -20,8 +20,9 @@ export type ArchiveItem = {
 	imageFit?: "contain" | "cover";
 };
 
-export const archive: ArchiveItem[] = [
-	...projects.map((project) => ({
+export function buildArchive(data: { projects: typeof projects; articles: typeof articles; workshop: typeof workshop }): ArchiveItem[] {
+	return [
+	...data.projects.map((project) => ({
 		id: project.id,
 		type: project.type,
 		code: project.page?.code,
@@ -33,7 +34,7 @@ export const archive: ArchiveItem[] = [
 		image: project.image,
 		imageFit: project.imageFit,
 	})),
-	...articles.map((article) => ({
+	...data.articles.map((article) => ({
 		id: article.id,
 		type: article.type,
 		code: article.code,
@@ -45,7 +46,7 @@ export const archive: ArchiveItem[] = [
 		image: article.image,
 		imageFit: article.imageFit,
 	})),
-	...workshop.map((entry) => ({
+	...data.workshop.map((entry) => ({
 		id: entry.id,
 		type: `${entry.type} / ${entry.subtype}`,
 		code: entry.code,
@@ -56,7 +57,10 @@ export const archive: ArchiveItem[] = [
 		url: entry.path,
 		image: entry.image,
 	})),
-];
+	];
+}
+
+export const archive = buildArchive({ projects, articles, workshop });
 
 export function getArchiveByArea(label: string): ArchiveItem[] {
 	return archive.filter((item) => item.areas.some((area) => area.label === label));

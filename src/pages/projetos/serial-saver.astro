@@ -1,4 +1,6 @@
 ---
+import { sectionAccent } from "../../data/section-accent.mjs";
+import { areas as accentAreas } from "../../data/areas";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import SiteHeader from "../../components/SiteHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
@@ -82,7 +84,7 @@ const related = ["sniffer-rs485", "modbus-reader-writer", "tr-serial-proxy"]
 
 <BaseLayout title={`${project.title} | Galeria -2048`} description={project.description} image={project.image} keywords={project.keywords} type="article">
 	<SiteHeader accent="var(--programacao)" />
-	<main class="container serial-page">
+	<main class="container serial-page" style={{"--section-accent": sectionAccent(project, accentAreas).css}}>
 		<header class="hero">
 			<p class="signal">{[project.type, project.number, page.code].filter(Boolean).join(" / ")}</p>
 			<h1>{project.title}</h1>
@@ -276,7 +278,7 @@ Resposta  … 03 02 <mark>53 48</mark> …</code></pre>
 	.hero h1, .chapter h2 { color: var(--text); font-family: Arial, Helvetica, sans-serif; letter-spacing: -.05em; line-height: .99; }
 	.hero h1 { margin: 15px 0 22px; font-size: clamp(3rem, 9vw, 7.5rem); }
 	.subtitle { max-width: 625px; margin: 0 0 24px; color: var(--muted); font: clamp(1.16rem, 2.4vw, 1.55rem)/1.5 Arial, Helvetica, sans-serif; }
-	.signal { margin: 0; color: var(--programacao); font: 0.875rem/1.5 'Courier New', Courier, monospace; }
+	.signal { margin: 0; color: var(--section-accent); font: 0.875rem/1.5 'Courier New', Courier, monospace; }
 	.tags, .related, .resources { display: flex; flex-wrap: wrap; gap: 10px; }
 	.status { max-width: 800px; margin: 30px 0 24px; }
 	.chapter {

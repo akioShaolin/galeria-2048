@@ -1,5 +1,7 @@
 # Documentação da Galeria -2048
 
+**Bancada local:** [Studio -4096 — guia, arquitetura e matriz de capacidades](studio-4096/README.md). A edição continua possível diretamente nos arquivos, sem o Studio.
+
 - [Regras do repositório](../AGENTS.md) e [guia editorial](AI_EDITORIAL_GUIDE.md): idioma, tom, fontes, privacidade e validação.
 - [Monster Hub](monster-hub/README.md): relações, regras de posicionamento e roteamento, navegação e testes do grafo.
 - [Monster Hub Studio](monster-hub/STUDIO.md): editor e laboratório locais, critérios configuráveis, diagnóstico e revisão de arquivos.
