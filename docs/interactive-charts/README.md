@@ -1,5 +1,7 @@
 # Gráficos interativos
 
+O [Studio -4096](../studio-4096/README.md) oferece entrada de dados e edição de `ChartConfig` para inserir este mesmo componente. A compilação da prévia usa o motor nativo; o Studio não substitui os valores ausentes nem define a proveniência em nome do autor.
+
 `src/components/InteractiveChart.astro` apresenta dados locais com eixos
 independentes. Use `CurveSmoothingDemo.astro` para ver um exemplo de controles
 que recalculam uma série; a [página do CURVE LAB](../../src/pages/projetos/curve-lab.astro)

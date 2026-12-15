@@ -7,7 +7,7 @@ O mapa não é uma árvore genealógica rígida nem um grafo de dependências de
 Toda relação precisa ter uma razão histórica real e confirmada pelo autor.
 
 Para editar relações e comparar otimizações sem publicá-las, use o
-[Monster Hub Studio](STUDIO.md), em `127.0.0.1:4096` (`npm run studio`).
+[Monster Hub Studio](STUDIO.md), módulo do [Studio -4096](../studio-4096/README.md), em `http://localhost:4096/monster-hub/` (`npm run studio`).
 Essa ferramenta não integra o site em `dist/`.
 
 ## Arquitetura

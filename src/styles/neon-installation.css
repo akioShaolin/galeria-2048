@@ -1,0 +1,78 @@
+/* O preenchimento opaco cobre as sombras internas. O filete não recebe blur. */
+.neon-tube {
+	position: relative;
+	z-index: 1;
+	display: inline-block;
+	font-family: Arial, Helvetica, sans-serif;
+	font-weight: 300;
+	line-height: 0.8;
+	letter-spacing: 0.03em;
+	color: var(--ink, #fff);
+	-webkit-text-fill-color: #111618;
+	-webkit-text-stroke: clamp(1px, 0.025em, 2px) var(--ink, #fff);
+	paint-order: stroke fill;
+	text-shadow:
+		0 0 0.045em var(--ink, #fff),
+		0 0 0.16em var(--ink, #fff);
+}
+.neon-word,
+.sign > b.neon-tube {
+	letter-spacing: 0.02em;
+}
+/* Halo em uma cópia separada: o navegador não precisa gerar sombra a partir
+   do glifo vazado. O desfoque nunca é aplicado ao traço nem aos trilhos. */
+.neon-tube::before {
+	content: attr(data-tube);
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+	color: var(--ink, #fff);
+	-webkit-text-fill-color: currentColor;
+	-webkit-text-stroke: 0;
+	filter: blur(0.065em);
+	opacity: 0.7;
+	text-shadow: none;
+}
+.neon-rails {
+	isolation: isolate;
+}
+.neon-rails::before,
+.neon-rails::after {
+	content: "";
+	position: absolute;
+	pointer-events: none;
+	z-index: 0;
+	left: 1%;
+	right: 1%;
+	top: 47%;
+	height: 3px;
+	background: #30383d;
+	box-shadow:
+		0 var(--rail-gap, 30px) #20272b,
+		0 calc(-1 * var(--rail-gap, 30px)) #20272b;
+}
+.neon-rails::after {
+	top: calc(47% + 4px);
+	height: 2px;
+}
+.neon-rails.compact {
+	--rail-gap: 0.24em;
+}
+.neon-rails.compact::before,
+.neon-rails.compact::after {
+	height: 1px;
+}
+.neon-rails.compact::after {
+	top: calc(47% + 2px);
+}
+@media (forced-colors: active) {
+	.neon-tube {
+		-webkit-text-fill-color: ButtonText;
+		-webkit-text-stroke: 0;
+		text-shadow: none;
+	}
+	.neon-tube::before {
+		content: none;
+	}
+}

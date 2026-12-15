@@ -14,9 +14,8 @@ npm install
 npm run studio
 ```
 
-Abra **http://127.0.0.1:4096/**. O Studio verifica a raiz Git e o remoto
-`origin` antes de iniciar. O endereço é intencional: `localhost`, outros
-hosts, interfaces da rede e origens de outra porta não são aceitos. Se a
+Abra **http://localhost:4096/monster-hub/** pela navegação do [Studio -4096](../studio-4096/README.md). O endereço anterior na raiz agora abre a bancada editorial. O servidor verifica a raiz Git e o remoto
+`origin` antes de iniciar. Somente `localhost` e `127.0.0.1` na porta do Studio são aceitos; origens distintas não podem enviar alterações. Se a
 porta estiver ocupada, encerre apenas o processo que você abriu. Em outro
 terminal, `npm run dev` continua servindo a Galeria na porta 2048;
 `npm run build` continua gerando apenas o site em `dist/`. Para seguir o

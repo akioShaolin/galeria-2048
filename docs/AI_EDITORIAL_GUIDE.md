@@ -639,4 +639,12 @@ A inclusão da categoria deve ser acompanhada de fundamentação matemática ade
 
 ## 25. Notas de glossário
 
+O [Studio -4096](studio-4096/README.md) é uma ferramenta de edição, não uma fonte narrativa. Validação de sintaxe não confirma fatos, datas nem direitos sobre mídia. Ao adicionar um componente compartilhado, avalie um adaptador no registro de blocos quando apropriado e autorizado pelo escopo. Demonstrações específicas não precisam de adaptador genérico. Rascunho, prévia e aplicação de um diff não são publicação.
+
 Quando uma sigla ou um conceito pedir uma explicação curta, marque de preferência a primeira ocorrência relevante com `GlossaryTerm`. Consulte o [cadastro e as convenções](glossary/README.md) antes de definir um termo; não repita definições nem crie tooltips isolados. Preserve o nome original em inglês quando aplicável e confira a definição na fonte técnica. Novas entradas e marcações seguem a direção editorial do autor, sem substituição automática. O parágrafo deve fazer sentido fechado: raciocínios essenciais, derivações e avisos de segurança ficam no texto.
+
+## 26. Cor editorial dos rótulos de seção
+
+Historicamente, a cor do rótulo era uma escolha no CSS da página, não uma regra de ordenação de tags. Em **A caixa ligada em 220 V**, `.section-label` usava ÁUDIO (`#ff20c7`); no **Horwin QBD1 CAN**, DIAGNÓSTICO (`#38e6b0`); no **Serial Saver**, o seletor `.signal` usava PROGRAMAÇÃO (`#00d9ff`). Não reorganize as tags para reproduzir essas cores.
+
+Nas páginas novas do Studio e nessas três páginas migradas, use `sectionAccent` de `src/data/section-accent.mjs` e a variável local `--section-accent`. Uma escolha explícita por rota prevalece sobre a primeira área reconhecida do cadastro. Na ausência de ambas, o padrão é PROGRAMAÇÃO. O resolvedor usa as áreas de `src/data/areas.ts` e os tokens globais; não define a cor do menu, de todas as tags ou de todos os links. Páginas legadas conservam seu CSS até uma migração editorial deliberada. Veja [o guia da bancada](studio-4096/README.md).
